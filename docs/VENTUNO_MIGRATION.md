@@ -408,3 +408,23 @@ Limits and next phase:
 
 Suggested phase 3 commit message:
 `Containerize ROS builds and add the VENTUNO Compose infrastructure`.
+
+## Storage cleanup after phase 3
+
+At the user's request, removed the disposable `.venv`, `.demo-venv` and Python
+bytecode from `/home/arduino/dev/models`, preserving all demo source, templates,
+requirements and documentation. Also removed the user's pip download/build cache.
+The demo's `make setup` recreates `.demo-venv` when needed.
+
+Removed obsolete image references `robotics-phase2-check:latest`,
+`robotics-phase3-deps:latest` and superseded runtime/test images `0f595e4be644`
+and `686d98447e18`. Docker retains shared ancestor layers/build cache, so its
+reported total image storage remained 13.58 GB; these removals did not reclaim
+the images' nominal sizes. Current ROS/checks/RViz images, pinned wake image,
+Arduino images, models, volumes and existing voice services were retained.
+The historical phase-2 image instructions above no longer apply locally; use
+the checked-in `make build` / `make test` workflow.
+
+Free filesystem space increased from approximately 1.8 GiB to **11 GiB** (81%
+used). The three existing local-voice services remained healthy. No service
+was stopped or restarted, and no broad Docker prune was run.
