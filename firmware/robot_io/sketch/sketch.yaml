@@ -1,6 +1,7 @@
 profiles:
   default:
-    fqbn: arduino:zephyr:ventunoq
+    # VENTUNO only; immediate MCU startup zeros outputs without waiting for a Linux/App boot trigger.
+    fqbn: arduino:zephyr:ventunoq:wait_linux_boot=no
     platforms:
       - platform: arduino:zephyr (1.0.0)
     libraries:

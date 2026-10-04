@@ -107,7 +107,8 @@ def test_asr_session_teardown_on_bad_handshake():
     asyncio.run(run())
 
 
-def test_structured_tool_gate_rejects_prose(monkeypatch):
+@pytest.mark.parametrize("prompt_mode", ["native", "qwen3"])
+def test_structured_tool_gate_rejects_prose(monkeypatch, prompt_mode):
     class Client:
         def __init__(self, **kwargs):
             self.chat = SimpleNamespace(completions=self)
@@ -135,7 +136,11 @@ def test_structured_tool_gate_rejects_prose(monkeypatch):
     with pytest.raises(RuntimeError, match="structured-tool probe failed"):
         asyncio.run(
             verify_structured_tools(
-                SimpleNamespace(geniex_base_url="http://fixture/v1", geniex_model="fixture")
+                SimpleNamespace(
+                    geniex_base_url="http://fixture/v1",
+                    geniex_model="qualcomm/Qwen3-VL-4B-Instruct",
+                    local_tool_prompt_mode=prompt_mode,
+                )
             )
         )
 

@@ -17,7 +17,7 @@ throttle; no custom camera node is needed. Foxglove is launched by `bringup`, no
 by a separate workspace package. The LiDAR driver is built from the pinned `vendor.repos` inside the ROS image.
 
 Drive and voice LED IO now use the MCU Router adapter; Pi GPIO calls are removed.
-Firmware provisioning and electrical/physical checks remain pending in the
+Firmware is provisioned on this VENTUNO; electrical/physical checks remain pending in the
 [wiring guide](../docs/VENTUNO_WIRING.md). Progress is tracked
 in the [VENTUNO migration](../docs/VENTUNO_MIGRATION.md).
 

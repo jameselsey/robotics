@@ -5,9 +5,28 @@
 #include <zephyr/random/random.h>
 #include <math.h>
 
-constexpr int L_RPWM=3, L_LPWM=5, R_RPWM=6, R_LPWM=9;
-constexpr int L_EN=7, R_EN=8, LED_PIN=11;
-constexpr int L_A=0, L_B=1, R_A=2, R_B=4;
+// Left driver's RPWM signal: Arduino D3/PB1, 3.3 V PWM output.
+constexpr int L_RPWM=3;
+// Left driver's LPWM signal: Arduino D5/PB5, 3.3 V PWM output.
+constexpr int L_LPWM=5;
+// Right driver's RPWM signal: Arduino D6/PB2, 3.3 V PWM output.
+constexpr int R_RPWM=6;
+// Right driver's LPWM signal: Arduino D9/PB7, 3.3 V PWM output.
+constexpr int R_LPWM=9;
+// Left R_EN/L_EN pair: Arduino D7/PB3; LOW disables the driver.
+constexpr int L_EN=7;
+// Right R_EN/L_EN pair: Arduino D8/PB4; LOW disables the driver.
+constexpr int R_EN=8;
+// Common external LED driver brightness: Arduino D11/PB15, 3.3 V PWM output.
+constexpr int LED_PIN=11;
+// Left encoder A: Arduino D0/PB11, both-edge interrupt, 3.3 V input.
+constexpr int L_A=0;
+// Left encoder B: Arduino D1/PB10, distinct EXTI line, 3.3 V input.
+constexpr int L_B=1;
+// Right encoder A: Arduino D2/PB0, distinct EXTI line, 3.3 V input.
+constexpr int R_A=2;
+// Right encoder B: Arduino D4/PB6, distinct EXTI line, 3.3 V input.
+constexpr int R_B=4;
 constexpr uint32_t LEASE_MS=250;
 K_MUTEX_DEFINE(io_mutex);
 K_THREAD_STACK_DEFINE(watchdog_stack, 2048);

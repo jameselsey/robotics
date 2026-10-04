@@ -24,6 +24,8 @@ def parameter_defaults(environ=None) -> dict[str, Any]:
         "geniex_base_url": environ.get("GENIEX_BASE_URL", "http://127.0.0.1:28181/v1"),
         "geniex_model": environ.get("GENIEX_MODEL", "qualcomm/Qwen3-VL-4B-Instruct"),
         "local_tools_enabled": False,
+        # Startup-only template mode: qwen3 supplies QAIRT's missing schemas; native trusts the server.
+        "local_tool_prompt_mode": "qwen3",
         "oww_host": "127.0.0.1",
         "oww_port": 10400,
         "wake_model_name": "computer",
@@ -85,6 +87,7 @@ class VoiceConfig:
     geniex_base_url: str
     geniex_model: str
     local_tools_enabled: bool
+    local_tool_prompt_mode: str
     oww_host: str
     oww_port: int
     wake_model_name: str
@@ -203,6 +206,9 @@ def declare_voice_config(node) -> VoiceConfig:
     for name in ("voice_backend", "speech_url", "tts_url", "geniex_base_url", "geniex_model"):
         values[name] = str(node.get_parameter(name).value)
     values["local_tools_enabled"] = parse_bool(node.get_parameter("local_tools_enabled").value)
+    values["local_tool_prompt_mode"] = str(node.get_parameter("local_tool_prompt_mode").value)
+    if values["local_tool_prompt_mode"] not in {"native", "qwen3"}:
+        raise ValueError("local_tool_prompt_mode must be native or qwen3")
     if values["voice_backend"] not in {"local", "nova"}:
         raise ValueError("voice_backend must be local or nova")
     return VoiceConfig(**values)

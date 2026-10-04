@@ -1,7 +1,10 @@
 # Parameters not overridden by named launch arguments. Keep credentials out of YAML.
 voice_agent:
   ros__parameters:
-    local_tools_enabled: false  # Runtime harmless probe is also required before enabling robot tools.
+    # Startup-only: qwen3 renders tool schemas for the pinned QAIRT model; native uses server formatting.
+    local_tool_prompt_mode: qwen3
+    # Startup-only opt-in for robot tools; leave false until wiring acceptance. Every session also requires a real API probe.
+    local_tools_enabled: false
     wake_model_name: computer
     chunk_size: 1280
     wake_ack_delay: 0.25

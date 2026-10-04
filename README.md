@@ -30,8 +30,9 @@ The VENTUNO migration will retain these capabilities while moving Linux
 application dependencies into Docker Compose and GPIO duties to the STM32.
 Local Whisper, GenieX, and Piper services will become the default voice backend;
 Nova will remain selectable. Compose, local conversation and STM32 adapters are implemented and pass isolated software checks.
-Firmware provisioning and hardware acceptance remain pending; local GenieX robot
-tools are gated by structured-tool support.
+VENTUNO firmware is provisioned and safe status survives MCU reset. Local GenieX
+structured tool calls pass through a Qwen prompt compatibility adapter. Robot
+tools remain opt-in with a runtime probe; wiring and physical acceptance are pending.
 
 ## Installation and operation
 
@@ -80,8 +81,9 @@ The existing chassis uses:
 - Acrylic layers, M3 spacers, JST-XH connectors, wiring, and googly eyes.
 
 The photographs and existing power arrangements describe the Pi build. VENTUNO
-power requirements and verified motor/encoder/LED pin assignments will be
-documented in the [VENTUNO wiring guide](docs/VENTUNO_WIRING.md) before rewiring.
+power requirements and selected motor/encoder/LED pin assignments are
+documented in the [VENTUNO wiring guide](docs/VENTUNO_WIRING.md); verify external
+driver/encoder electrical requirements before rewiring.
 
 ## Why build this?
 

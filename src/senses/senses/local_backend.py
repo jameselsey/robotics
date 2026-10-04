@@ -225,6 +225,8 @@ async def verify_structured_tools(settings):
     """Only a real API tool_calls response can unlock robot tools; prose never can."""
     from openai import AsyncOpenAI
 
+    from senses.geniex_model import render_tool_prompt
+
     schema = {
         "type": "function",
         "function": {
@@ -241,7 +243,7 @@ async def verify_structured_tools(settings):
     async with AsyncOpenAI(
         base_url=settings.geniex_base_url, api_key="local-no-auth", timeout=20, max_retries=0
     ) as client:
-        result = await client.chat.completions.create(
+        request = dict(
             model=settings.geniex_model,
             messages=[
                 {
@@ -252,6 +254,9 @@ async def verify_structured_tools(settings):
             tools=[schema],
             max_tokens=128,
             temperature=0,
+        )
+        result = await client.chat.completions.create(
+            **render_tool_prompt(request, settings.local_tool_prompt_mode)
         )
     calls = result.choices[0].message.tool_calls
     if (
@@ -265,12 +270,14 @@ async def verify_structured_tools(settings):
 
 def create_local_agent(settings, tools):
     from strands import Agent
-    from strands.models.openai import OpenAIModel
+
+    from senses.geniex_model import create_model
 
     # Motion tools remain unavailable until a harmless structured-tool probe has
     # passed for this exact server/model. Text is never parsed as a tool call.
     return Agent(
-        model=OpenAIModel(
+        model=create_model(
+            tool_prompt_mode=settings.local_tool_prompt_mode,
             client_args={
                 "base_url": settings.geniex_base_url,
                 "api_key": "local-no-auth",

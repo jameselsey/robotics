@@ -15,6 +15,7 @@ for module in (
     "senses.voice_agent",
     "senses.local_backend",
     "senses.local_audio",
+    "senses.geniex_model",
     "drive_controller.router_bridge.bridge",
     "senses.joystick_voice_control",
     "senses.room_markers",

@@ -1,18 +1,27 @@
 # Container workflow on VENTUNO Q
 
 The Linux stack and phase-4 adapters are implemented. **The robot is still not
-physically ready to drive:** provision compatible VENTUNO MCU firmware and follow
+physically ready to drive:** follow
 [the wiring guide](VENTUNO_WIRING.md) first. The launcher holds an exclusive shared
-runtime lock and checks protocol-1 MCU status before starting ROS. No robot launch,
-firmware flash or inference stack restart was performed by the agent.
+runtime lock and checks protocol-1 MCU status before starting ROS. No robot launch
+or inference stack restart was performed by the agent. The VENTUNO firmware was
+provisioned and safe Router status verified after MCU reset in phase 4.
 
-Local voice is half-duplex Whisper -> GenieX -> Piper. The installed GenieX model
-failed a harmless API structured-tool probe (returned plain text, no `tool_calls`).
-`local_tools_enabled` defaults false; enabling it also requires a fresh runtime
-probe before robot tools become available. Prose is never executed as a tool call.
-Local vision's implementation uses the same VLM API, but camera/movement/map tools
-remain unavailable through local voice until that probe passes. Nova retains its
-existing tools and cloud vision. Full audio/browser/physical acceptance is pending.
+Local voice is half-duplex Whisper -> GenieX -> Piper. The pinned QAIRT runtime
+omits tool schemas from its native prompt; the `qwen3` compatibility mode adds
+Qwen's documented tool section to each Strands request. A real API tool-call probe
+and streamed Strands tool/result round trip now pass. Responses still must contain
+API `tool_calls`; this project never parses prose/XML/JSON output into commands.
+`local_tools_enabled` remains false until wiring acceptance; enabling it requires
+a fresh harmless runtime probe before robot tools attach. `local_tool_prompt_mode`
+is startup-only: `qwen3` for the installed Qwen3-VL runtime, `native` for a server
+that renders schemas itself. YAML overrides the node default; changes require
+operator relaunch. Nova retains its existing tools and cloud vision.
+
+`tools/check-local-tools.py --url http://127.0.0.1:18181/v1` performs the harmless
+local API and Strands round-trip fixture in the checks image with host networking.
+It opens no audio/Router devices and starts no services. Use port 28181 for this
+repository's inference stack. New adapter code requires the rebuilt ROS image.
 
 ## Build and check without hardware
 

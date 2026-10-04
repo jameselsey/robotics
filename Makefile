@@ -62,6 +62,7 @@ LINT_FILES = src/senses/senses/voice_agent.py src/senses/senses/voice_config.py 
 	src/drive_controller/setup.py src/drive_controller/drive_controller/mcu_backend.py \
 	src/drive_controller/drive_controller/drive_controller_node.py src/drive_controller/test/test_mcu_backend.py \
 	src/senses/senses/local_backend.py src/senses/senses/local_audio.py \
+	src/senses/senses/geniex_model.py \
 	src/senses/senses/audio_feedback.py src/senses/senses/vision_tools.py src/senses/test/test_local_backend.py firmware/test tools test docker/ros/robot-start.py docker/ros/warm-models.py
 lint-code:
 	$(RUFF) check $(LINT_FILES)

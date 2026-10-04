@@ -56,6 +56,7 @@ async def check(options):
         geniex_model=options.model,
         max_tokens=64,
         local_tools_enabled=False,
+        local_tool_prompt_mode="qwen3",
     )
     agent = create_local_agent(settings, [])  # No real or simulated robot tools attached.
     counts = []

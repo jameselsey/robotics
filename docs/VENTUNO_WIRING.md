@@ -1,8 +1,9 @@
 # VENTUNO motor, encoder and LED wiring
 
-This is a source-verified wiring proposal, **not physical verification**. Firmware
-compiles for VENTUNO Q; nothing has been flashed or wired. Confirm driver logic,
-encoder outputs, power design and board firmware compatibility before connecting.
+These are the selected VENTUNO pin assignments, **not electrical acceptance**.
+The pinned VENTUNO firmware was provisioned on 2026-10-04 and its safe Router status
+verified after an independent MCU reset. Nothing is wired to the MCU. Confirm driver
+logic, encoder outputs and power design before connecting.
 
 ## Which processor does what?
 
@@ -42,6 +43,10 @@ Zephyr **1.0.0** VENTUNO variant and its PWM GPIO list. D10 is deliberately unus
 the PDF labels it PWM but the core's PWM GPIO list omits PB12. D20/D21 are unused
 because the core and PDF labels differ there. IRQ functionality compiles but the
 actual encoder signal rate and interrupt behavior still need bench testing.
+The four encoder inputs use distinct STM32 EXTI lines (11, 10, 0 and 6), avoiding
+same-line conflicts. D0/D1's UART roles are free because Router uses internal USB
+CDC, not those header pins. D11 supplies one common brightness channel for the
+external lights through their driver; separate light channels are not implemented.
 Do not attach SPI hardware while D11 is used for LED output, or serial hardware
 while D0/D1 are used for encoders.
 
@@ -90,12 +95,34 @@ Source: [sketch](../firmware/robot_io/sketch/sketch.ino) and
 bash tools/build-firmware.sh
 ```
 
-Core 1.0.0 supports `arduino:zephyr:ventunoq`; the board's normal toolchain was
-0.90.0 and only listed UNO Q. The isolated compile does **not** upgrade the board's
-base MCU firmware, Router or App Lab. Verify the board vendor's supported update
-and upload procedure/base-firmware compatibility before deployment. Do not upload
-with an UNO target. No automated flash target is supplied, and no App is started.
-Sketch-only flashing and boot persistence are deployment gates for phase 5.
+Core 1.0.0 supports `arduino:zephyr:ventunoq:wait_linux_boot=no`. Immediate startup
+sets output enables/PWM LOW before waiting for Router, so no App/Linux boot signal
+is needed to start the sketch. Builds use the pinned sketch profile in the ignored
+build directory; the host App CLI/core is not upgraded. Build output includes an
+artifact/source hash manifest and the resolved vendor properties.
+
+```bash
+# Verify hashes and show the upload recipe; performs no flash.
+python3 tools/provision-firmware.py
+# Explicit provisioning only while MCU headers and motor power are disconnected.
+python3 tools/provision-firmware.py --upload --disconnected-hardware
+```
+
+The provisioner uses the pinned `remoteocd` local recipe, verifies/flashes the
+matching VENTUNO base loader and sketch as needed, and resets the MCU. The release
+recipe places the sketch at `0x08100000`; use the resolved recipe rather than
+hand-entering addresses from another core revision. It rejects changed artifacts,
+wrong-board builds, a running robotics launch/shared lock, or a default Arduino
+App that could overwrite the sketch. It then checks protocol-1 idle status through
+the existing Router. No ROS/App launch or service restart is part of provisioning.
+
+On this board, upload and an independent MCU reset succeeded; boot identity changed
+and status returned `session=0`, zero encoder counts, `enabled=false`, and no fault.
+The installed OpenOCD emitted target-event/adapter-speed warnings while returning
+success; actual Router status confirms the sketch runs. A full Linux reboot/power
+cycle remains user-operated phase-5 acceptance. There is currently no default App.
+Starting any other sketch/App can replace this firmware; re-provision before robot
+use if protocol readiness fails.
 
 RPC names match exactly: `robot_begin`, `robot_state`, `robot_drive`, `robot_stop`,
 `robot_led`. Status has protocol version 1, random boot identity, session identity,
@@ -130,6 +157,7 @@ LED output expires independently after one second without refresh.
 5. Recheck counts per revolution, left/right inversion, distance scales and turn
    calibration before ground driving, mapping or navigation.
 
-All five steps remain physically pending. The agent has performed build and
-hardware-free tests only. Mac/Foxglove, controller and complete audio acceptance
-are covered by the migration's final integration phase.
+Firmware provisioning and MCU-reset startup in step 2 are verified on the unwired
+board. Full power-cycle/Linux-reboot persistence, all wiring/load measurements,
+encoder signals and motor/LED behavior remain pending. Mac/Foxglove, controller
+and complete robot acceptance belong to the final integration phase.

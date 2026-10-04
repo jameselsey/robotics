@@ -7,10 +7,10 @@ unfinished work. The agreed plan originated on 2026-10-03.
 
 ## Current checkpoint
 
-- **Active phase:** 4, local voice and STM32 integration.
-- **Implementation:** phase 3 committed at `ef9580a`; phase-4 software and voice follow-ups committed at `c6e0e1a` (Fixed 2 way voice). Recorded isolated checks passed; deployment/tool-capability gates remain.
-- **User review / commit / push:** phase 4 is committed at `c6e0e1a`. On 2026-10-04 the working tree was clean before instruction work; local HEAD was two commits beyond the locally recorded `origin/main` (`ef9580a`). No remote fetch/push was attempted; this is not a claim about current GitHub state or physical acceptance.
-- **Next step:** migration paused at user request for repository skills/agent conventions. Review the new instruction files; resume migration only when requested. Firmware provisioning, structured-tool capability and physical acceptance remain deployment gates; phase 5 has not begun.
+- **Active phase:** 4 complete, awaiting user review. Phase 5 has not begun.
+- **Implementation:** earlier phase-4 voice work is committed at `c6e0e1a`; the firmware provisioning and local structured-tool compatibility follow-up below is complete and uncommitted.
+- **User review / commit / push:** clean `main` at `564134a` before this follow-up, three commits beyond locally recorded `origin/main`. No remote fetch, commit, tag, branch or push was performed. The user owns review and publishing.
+- **Next step:** review and commit this phase-4 follow-up, then request phase 5 for integration and handoff. Wiring, loaded motor/encoder/LED acceptance and full power-cycle acceptance remain pending.
 - **Hardware:** the VENTUNO has not been installed on the chassis or wired to its
   motors, encoders, LED, LiDAR, controller, or robot audio devices. Physical
   acceptance remains pending even if individual peripherals appear on the board.
@@ -20,7 +20,7 @@ unfinished work. The agreed plan originated on 2026-10-03.
 | 1. Preserve and clean | Committed at `d4931db` | Reviewed/pushed by user; local baseline tag verified |
 | 2. ROS packaging/build | Committed at `4952a49` | Five packages build; all 67 colcon results pass |
 | 3. Compose infrastructure | Committed at `ef9580a` | Container builds, 69 individual tests, isolated production smoke pass |
-| 4. Local voice and MCU | Software committed at `c6e0e1a`; gates pending | VENTUNO compile and 94 individual tests pass; live ASR/LLM/TTS fixture passes; structured tools and hardware pending |
+| 4. Local voice and MCU | Complete; final follow-up uncommitted, awaiting review | Pinned firmware provisioned and safe after MCU reset; live Strands tool round trip passes; builds and isolated tests pass; physical acceptance belongs to phase 5 |
 | 5. Integration and handoff | Not started | Software acceptance; physical checks performed by user |
 
 ## Working agreement
@@ -722,3 +722,86 @@ Agent definitions follow the documented project-scoped format; no agent session
 was spawned or model task run during validation. `git diff --check` passes.
 Application builds/tests were not rerun because no application behavior changed.
 Instruction files are left uncommitted for the user.
+
+## Phase 4 completion — 2026-10-04
+
+The user authorized continuing through phase 4 with nothing connected to the MCU,
+including selecting and documenting encoder/light pins. Work remained on `main`.
+The instruction changes above were found committed at `564134a`; their earlier
+uncommitted status is historical. This follow-up is implementation complete and
+awaiting review, with no agent-created commit or push.
+
+### MCU provisioning and assignments
+
+Queried the board (`arduino,monza`), live CLI, Router, and downloaded pinned core.
+Host App CLI/daemon remains 0.12.1 and the host default Zephyr core remains 0.90.0.
+The isolated build uses Zephyr 1.0.0's VENTUNO STM32H5F5 variant and pinned libraries.
+Firmware compiles to 107012 program bytes and 45516 global-data bytes. Immediate
+startup (`wait_linux_boot=no`) initializes outputs LOW before waiting for Router.
+
+Selected left encoder A/B D0/D1, right encoder A/B D2/D4, and common external LED
+brightness D11. Encoder inputs have distinct EXTI lines; D11 is supported PWM in
+the actual core. Motor PWM/enables and STM32/header mappings are documented in
+[VENTUNO_WIRING.md](VENTUNO_WIRING.md). Electrical compatibility and physical
+signal behavior remain pending; no wiring was connected or motor command sent.
+
+`tools/build-firmware.sh` records resolved vendor properties and source/artifact
+hashes. `tools/provision-firmware.py` defaults to dry-run, rejects stale artifacts,
+wrong board/variant/boot mode, active ROS launch profiles or a default Arduino App,
+and requires an explicit disconnected-hardware upload flag. It uses the vendor's
+matching loader/sketch recipe and the launch lock. Its post-upload check only reads
+`robot_state`; `tools/check-mcu.py` also supports bounded read-only status checks.
+No host package, permission, Router service or inference service was changed.
+
+Provisioning succeeded using the release's flash recipe (sketch address
+0x08100000, derived from properties rather than a hand-written flash command).
+OpenOCD emitted adapter/target-event warnings but exited successfully; actual
+Router snapshots confirm the sketch runs. Initial boot ID was 35212196. An
+independent MCU-only reset changed it to 1890610566; both snapshots reported
+protocol 1, session 0, zero encoder counts, outputs disabled and no fault.
+No App/Linux boot trigger was required. Full Linux reboot/power-cycle acceptance
+is pending phase 5. No ROS launch or inference process was restarted.
+
+Evidence: `/tmp/robotics-phase4-firmware-upload.log`,
+`/tmp/robotics-phase4-mcu-reset.log`,
+`/tmp/robotics-phase4-mcu-after-reset.log`, and
+`/tmp/robotics-phase4-mcu-status.log`.
+
+### Local structured-tool compatibility
+
+The unchanged GenieX v0.7.0 / QAIRT 2.45 / Qwen3-VL-4B endpoint still answered the
+native tool schema probe with prose. Rendering Qwen's published tool instructions
+into the system prompt produced actual OpenAI API `tool_calls`. The new
+`geniex_model.py` adapter applies those instructions consistently to the startup
+capability probe and Strands model requests, preserving schemas and conversation
+history. It does not treat prose/XML/JSON responses as executable tool calls.
+`local_tool_prompt_mode` is startup-only, defaults to `qwen3`, and also supports
+`native`; incompatible model/mode combinations fail explicitly.
+
+`tools/check-local-tools.py` passed the real API capability gate and a streamed
+Strands tool/result round trip with the harmless `migration_probe(7)` fixture.
+The fixture executed exactly once and the final response included its result.
+It imports no robot tools or Router and sends no hardware commands. Runtime
+`local_tools_enabled` remains false until wiring acceptance; opting in still
+requires a fresh capability probe. Evidence:
+`/tmp/robotics-phase4-tool-probe.log` and
+`/tmp/robotics-phase4-local-tools.log`.
+
+### Validation and handoff
+
+`make build` and `make test` passed: all five packages, 97 colcon test results,
+17 additional deployment/firmware/formatting checks, production-import smoke,
+and lint/format for 41 files. The final added native/Qwen prose-rejection
+parameterization was separately tested against current source: all 15 local
+backend tests pass. Test coverage includes immutable request rendering, preserved
+tool-result history, stale/changed firmware rejection and board/boot-mode guards.
+Firmware compilation, live safe MCU status and live harmless Strands execution
+provide separate deployment evidence. Logs:
+`/tmp/robotics-phase4-final-build.log` and
+`/tmp/robotics-phase4-final-test.log`. `git diff --check` passes.
+
+Phase 4 is complete at the software and unwired-MCU provisioning level. Phase 5
+has not started. Physical encoder counts, motor direction/stop behavior under load,
+LED output, electrical compatibility, full power-cycle startup, chassis integration
+and navigation acceptance remain pending. Suggested user commit message:
+`Complete VENTUNO firmware provisioning and local tool compatibility`.
