@@ -8,9 +8,9 @@ unfinished work. The agreed plan originated on 2026-10-03.
 ## Current checkpoint
 
 - **Active phase:** 4, local voice and STM32 integration.
-- **Implementation:** phase 3 committed at `ef9580a`; phase 4 software implemented and isolated checks passed; deployment/tool-capability gates remain.
-- **User review / commit / push:** phase 3 and storage cleanup committed by the user (`ef9580a`, `1df466d`); phase 4 changes remain uncommitted.
-- **Next step:** user review/commit of phase-4 changes. The approved live fixture passed; firmware provisioning and local structured-tool support remain deployment gates.
+- **Implementation:** phase 3 committed at `ef9580a`; phase-4 software and voice follow-ups committed at `c6e0e1a` (Fixed 2 way voice). Recorded isolated checks passed; deployment/tool-capability gates remain.
+- **User review / commit / push:** phase 4 is committed at `c6e0e1a`. On 2026-10-04 the working tree was clean before instruction work; local HEAD was two commits beyond the locally recorded `origin/main` (`ef9580a`). No remote fetch/push was attempted; this is not a claim about current GitHub state or physical acceptance.
+- **Next step:** migration paused at user request for repository skills/agent conventions. Review the new instruction files; resume migration only when requested. Firmware provisioning, structured-tool capability and physical acceptance remain deployment gates; phase 5 has not begun.
 - **Hardware:** the VENTUNO has not been installed on the chassis or wired to its
   motors, encoders, LED, LiDAR, controller, or robot audio devices. Physical
   acceptance remains pending even if individual peripherals appear on the board.
@@ -20,7 +20,7 @@ unfinished work. The agreed plan originated on 2026-10-03.
 | 1. Preserve and clean | Committed at `d4931db` | Reviewed/pushed by user; local baseline tag verified |
 | 2. ROS packaging/build | Committed at `4952a49` | Five packages build; all 67 colcon results pass |
 | 3. Compose infrastructure | Committed at `ef9580a` | Container builds, 69 individual tests, isolated production smoke pass |
-| 4. Local voice and MCU | Software ready for review; gates pending | VENTUNO compile and 94 individual tests pass; live ASR/LLM/TTS fixture passes; structured tools and hardware pending |
+| 4. Local voice and MCU | Software committed at `c6e0e1a`; gates pending | VENTUNO compile and 94 individual tests pass; live ASR/LLM/TTS fixture passes; structured tools and hardware pending |
 | 5. Integration and handoff | Not started | Software acceptance; physical checks performed by user |
 
 ## Working agreement
@@ -691,3 +691,34 @@ Build/check logs: `/tmp/robotics-bench-reply-build.log` and
 `/tmp/robotics-bench-reply-test.log`. Final images rebuilt; 97 colcon results and
 11 additional checks pass, with lint/format passing for 35 files. User relaunch
 is needed to see the new reply logs. No runtime process was relaunched by the agent.
+
+## Skills and agents reconciliation — 2026-10-04
+
+At the user-requested pause, inspected the authoritative board checkout: clean
+`main` at `c6e0e1a`, two commits beyond the local `origin/main`. Current checkpoint
+wording now reflects that commit. Earlier entries saying phase 4 was uncommitted
+are historical observations, superseded by this reconciliation; their recorded
+test counts and evidence have not been rewritten as new verification.
+
+Added nine project-scoped `robotics-*` skills under `.agents/skills/` and two
+custom agents, `robotics-developer` and `robotics-debugger`, under `.codex/agents/`.
+Root `AGENTS.md` retains operator launch/commit control and adds authoritative
+SSH execution, package/configuration conventions, skill routing and delegation
+boundaries. New/edited configuration items require an immediately preceding
+comment; this instruction work does not retrofit existing application settings.
+
+These are instruction-only changes. No application code, images, running services,
+firmware, hardware state, commits, tags, branches or pushes were changed. Migration
+phase 5 remains unstarted. Pending firmware/wiring/structured-tool/physical gates
+remain pending. Validation results for these definitions are recorded below after
+structural and discovery checks.
+
+Validation: all nine skills passed the bundled skill-creator quick validator;
+all relative Markdown links resolve. Both agent TOML files parse with matching
+name/filename and required fields; neither pins a model or reasoning effort.
+The debugger explicitly selects read-only mode. Codex CLI 0.160.0
+`debug prompt-input` confirms all nine skills in the robot session catalog.
+Agent definitions follow the documented project-scoped format; no agent session
+was spawned or model task run during validation. `git diff --check` passes.
+Application builds/tests were not rerun because no application behavior changed.
+Instruction files are left uncommitted for the user.
