@@ -1,14 +1,11 @@
 # Semantic room context and navigation
 
-> The ROS behavior below is retained from the Pi implementation. Make targets
-> now use containers, but robot startup remains gated until phase 4 provides the
-> MCU/voice adapters. See [container operation](CONTAINERS.md) and the
-> [migration status](VENTUNO_MIGRATION.md). Launch from your own terminal after
-> connecting and validating hardware.
+> Complete [physical acceptance](ACCEPTANCE.md) before navigation. Launch from
+> your own terminal; [operation](OPERATION.md) explains the container modes.
 
 RoboPi separates human map meaning from the occupancy map:
 
-- `maps/house.yaml` and `maps/house.pgm` describe free, occupied, and unknown space.
+- `runtime/maps/house.yaml` and `runtime/maps/house.pgm` describe free, occupied, and unknown space.
 - `src/senses/config/rooms.yaml` describes named polygons and reviewed goal poses in the `map` frame.
 - SLAM Toolbox or AMCL provides the live `map -> odom` transform.
 - Wheel encoders provide `odom -> base_link`.
@@ -16,7 +13,8 @@ RoboPi separates human map meaning from the occupancy map:
 
 ## Agent tools
 
-The Nova/Strands `voice_agent` exposes tools to:
+The Strands `voice_agent` exposes the following tools with Nova, or with local
+voice after its tool gate is enabled and passes:
 
 - list and describe known rooms;
 - report the robot's map pose and current room;
@@ -51,7 +49,7 @@ make build
 make launch-localized
 ```
 
-This loads `maps/house.yaml`, starts AMCL and Nav2, and does not start online SLAM.
+This loads `/maps/house.yaml` from host `runtime/maps/`, starts AMCL and Nav2, and does not start online SLAM.
 AMCL still needs an initial pose after the robot or map changes. Set it in Foxglove
 or publish `geometry_msgs/PoseWithCovarianceStamped` on `/initialpose`. Confirm
 that the scan aligns with the saved walls before asking the agent to navigate.
@@ -65,7 +63,7 @@ agent and publishes `/visualization_marker_array`. To publish an alternate file
 manually:
 
 ```bash
-make publish-room-markers ROOMS_CONFIG=maps/house.rooms.yaml
+make publish-room-markers ROOMS_CONFIG=/maps/house.rooms.yaml
 ```
 
 Each navigable room should contain:

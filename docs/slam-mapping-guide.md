@@ -1,9 +1,8 @@
 # From wheel encoders to a ROS 2 SLAM map
 
-> This guide records the Raspberry Pi calibration and retained ROS behavior.
-> Its geometry and diagnostic checks remain useful; VENTUNO startup and wiring
-> are pending the [migration](VENTUNO_MIGRATION.md). Run launch/restart steps
-> yourself from your terminal, after the hardware is connected and checked.
+> The numerical calibration below was measured on the Pi chassis and is retained
+> as a starting point. Recheck it after VENTUNO rewiring. Run these checks inside
+> an existing robot container after [hardware acceptance](ACCEPTANCE.md).
 
 This guide documents the working RoboPi mapping stack and the calibration path used to reach it. It is also structured as a practical outline for a YouTube walkthrough.
 
@@ -67,7 +66,7 @@ make test
 
 The description tests check wheel/enclosure orientation, compare the build artifact
 with fresh Xacro output, and parse it with `check_urdf`. No robot nodes are launched.
-See [container operation](CONTAINERS.md); robot startup remains gated until phase 4.
+See [container operation](CONTAINERS.md); complete physical acceptance before driving.
 
 Check visually that:
 
@@ -79,7 +78,7 @@ Check visually that:
 ## 2. Establish the TF tree
 
 Run the following `ros2` diagnostics inside `make shell` against an already
-running robot container after phase 4. They do not start another launch process.
+running robot container. They do not start another launch process.
 
 SLAM Toolbox needs this complete chain at the timestamp of every scan:
 
@@ -196,7 +195,7 @@ The bringup launch includes:
 - lifecycle management
 - Foxglove bridge
 
-Build and launch (robot startup is gated until phase 4):
+Build and launch after hardware acceptance:
 
 ```bash
 make build
@@ -233,7 +232,7 @@ Camera calibration errors in the combined startup log do not imply that SLAM fai
 Connect to:
 
 ```text
-ws://robopi.local:8765
+ws://<VENTUNO-hostname-or-IP>:8765
 ```
 
 Recommended views:
@@ -262,7 +261,7 @@ The repository provides:
 make save-map MAP_NAME=house
 ```
 
-This writes `maps/house.yaml` and `maps/house.pgm` after waiting for `/map`.
+This writes `runtime/maps/house.yaml` and `runtime/maps/house.pgm` after waiting for `/map`.
 
 Before trusting a map, inspect:
 

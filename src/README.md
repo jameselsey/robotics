@@ -66,8 +66,8 @@ without starting nodes. Included launch arguments are available from full bringu
 | `saved_map_file` | `ROBOT_MAP_FILE` environment value, or `maps/house.yaml` relative to launch working directory |
 | `localization_pose_file` | `$ROS_HOME/robopi/localization_pose.json`, falling back to `~/.ros` |
 
-The voice YAML exposes buffer sizes, gate/AEC settings, wake settings, and the
-historical Pi LED settings. Named launch parameters override corresponding YAML
+The voice YAML exposes buffer sizes, gate/AEC settings, wake settings and MCU
+LED feedback settings. Named launch parameters override corresponding YAML
 values; YAML overrides node defaults for other settings. Use launch arguments for
 AWS profile/region, model selection, devices, and endpoints. Credentials stay in
 the AWS credential provider, never YAML. `navigation_log_path` can be set in the
@@ -75,5 +75,5 @@ voice YAML; its default follows `$ROS_HOME/robopi/navigation_events.jsonl`.
 
 The Make targets now use Compose and the installed overlays, without host ROS
 or a vendor workspace. Runtime settings and state paths are defined in `.env`
-and Compose; see the container guide. Pi BCM numbers are historical configuration, not
-VENTUNO pin assignments; do not wire the VENTUNO using them.
+and Compose; see the container guide. Firmware owns the VENTUNO pin assignments;
+use the wiring guide. The legacy `led_pin` parameter is ignored for MCU pin selection.

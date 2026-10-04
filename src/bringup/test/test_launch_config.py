@@ -105,3 +105,40 @@ def test_camera_forwarding_and_typed_lidar_and_voice_parameters():
         a for a in camera_ld.entities if isinstance(a, Node) and a.node_package == "v4l2_camera"
     )
     assert parameters(node, camera_context)[0]["video_device"] == "/dev/video2"
+
+
+def test_foxglove_preserves_public_topics_and_bench_omits_robot_io():
+    import re
+
+    ld = description("bringup", "all.launch.py")
+    nodes = [a for a in ld.entities if isinstance(a, Node)]
+    bridge = next(a for a in nodes if a.node_package == "foxglove_bridge")
+    config = parameters(bridge, defaults(ld))[0]
+    for topic in (
+        "/robot_description",
+        "/tf",
+        "/tf_static",
+        "/odom",
+        "/scan",
+        "/map",
+        "/image_viz/compressed",
+        "/voice_state",
+        "/voice_transcript",
+        "/wheel_diagnostics",
+        "/foxglove_health",
+        "/visualization_marker_array",
+        "/plan",
+    ):
+        assert any(re.fullmatch(pattern, topic) for pattern in config["topic_whitelist"]), topic
+    assert not any(
+        re.fullmatch(pattern, "/unreviewed_private_topic") for pattern in config["topic_whitelist"]
+    )
+    context = defaults(ld, enable_robot_io="false")
+    for executable in (
+        "drive_controller",
+        "joint_state_publisher",
+        "static_transform_publisher",
+        "foxglove_health_monitor.py",
+    ):
+        node = next(a for a in nodes if a.node_executable == executable)
+        assert not node.condition.evaluate(context)

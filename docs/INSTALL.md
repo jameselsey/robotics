@@ -1,36 +1,72 @@
-# Installation status
+# Set up R2 on VENTUNO Q
 
-## VENTUNO Q
+Run commands on the VENTUNO from the repository root. This board's software and
+firmware are already provisioned; the robot is not yet connected to the chassis.
+Use [acceptance](ACCEPTANCE.md) before enabling motion.
 
-The migration is in progress. The board runs Ubuntu 24.04 ARM64 and already has
-Docker, Compose, and Arduino tooling, but this repository does not yet provide
-a complete VENTUNO runtime. The robot hardware is not connected.
+## Host prerequisites
 
-Follow [VENTUNO migration progress](VENTUNO_MIGRATION.md) and the
-[container workflow](CONTAINERS.md). Phase 3 provides build/tests, pinned vendor
-code, model setup and Compose service configuration. Phase 4 supplies MCU/local
-voice adapters and documented pin assignments. Firmware is provisioned and the
-local structured-tool fixture passes; electrical checks and integrated physical
-acceptance remain pending in phase 5.
-Do not install the old Pi ROS/Python dependencies on the VENTUNO host.
+| Required on the board | Why |
+| --- | --- |
+| ARM64 Linux, Docker and Docker Compose | Run the ROS Jazzy and inference images |
+| Working camera/audio/input/serial device access | USB peripherals and controller |
+| Arduino Router service and its Unix socket | Linux-to-STM32 RPC |
+| Validated GenieX runtime, Qualcomm libraries and firmware | NPU model execution |
+| Arduino CLI | Compile/provision MCU firmware when needed |
 
-The host will still supply kernel drivers, device permissions, Docker, Arduino's
-Router service, and the board's accelerator firmware/runtime interfaces. ROS,
-application Python packages, and custom dependency builds will live in containers.
+Do not install ROS or application Python packages on the host. They belong in
+containers. Provisioning the board accelerator runtime on a fresh board is still
+a prerequisite: this repository reuses the validated runtime, rather than
+providing a clean-device OS/runtime installer.
 
-See the [VENTUNO wiring and firmware guide](VENTUNO_WIRING.md) before connecting
-robot hardware. MCU firmware and idle Router status have been verified after reset.
-Local robot tools remain opt-in and require a successful runtime capability probe.
+## Configure and build
 
-## Raspberry Pi 5 archive
+```bash
+cp .env.example .env   # Only on first setup; preserve an existing .env.
+# Edit .env for this board's UID/GID, device paths and audio names.
+make prepare
+make config
+make build
+make test
+```
 
-The original host installation instructions are available at the immutable
-[Pi baseline INSTALL document](https://github.com/jameselsey/robotics/blob/8100627c087d5cc25e0c40bdf27b5d8a42e131bf/docs/INSTALL.md).
-Use that revision's source, requirements, and instructions together when
-reproducing the Pi version. The planned `pi5-final` tag points to the same commit;
-see [the tag handoff](VENTUNO_MIGRATION.md#preserve-the-pi-baseline).
+Use stable `/dev/serial/by-id/...` and camera device links when available. Group
+IDs in the example are board-specific. Set `AUDIO_INPUT_NAME=Brio` and choose the
+actual USB speaker name (`UACDemoV1.0` on this bench); blank output uses the system
+default for full robot launches. No secrets belong in `.env` or source YAML.
 
-The Makefile now runs the container workflow. Historical native environment/vendor
-setup remains available at the Pi baseline; [VENV_SETUP](VENV_SETUP.md) and
-[VENDOR_OVERLAY](VENDOR_OVERLAY.md) point to the current container replacements.
-Mapping/navigation documents retain the robot's ROS behavior and safeguards.
+`prepare` creates project runtime directories and copies retained maps/wake models
+only when missing. It does not overwrite saved state or download large models.
+BuildKit is the default; `make build` reuses `robotics-dependencies:phase3` if that
+local image exists. An uncached build needs at least 8 GiB free. Nothing prunes
+storage automatically.
+
+## Prepare local models
+
+For this repository's standalone inference stack:
+
+```bash
+make setup-models
+```
+
+This explicitly downloads pinned Whisper/Piper artifacts. Alternatively, set
+`ASR_MODELS_DIR` and `TTS_MODELS_DIR` in `.env` to existing complete model folders.
+GenieX uses `GENIEX_RUNTIME_DIR` and `GENIEX_CACHE_DIR`; its cache must contain the
+configured Qwen3-VL-4B model. Runtime binary validation is recorded in
+[docker/inference/geniex.sha256](../docker/inference/geniex.sha256).
+
+Bench mode can reuse the currently running prototype services without copying
+models or switching inference stacks. Follow [the voice guide](VOICE.md).
+Do not run two FastRPC inference stacks against the same accelerator.
+
+## Connect hardware and launch
+
+1. Read [wiring](VENTUNO_WIRING.md), including voltage, enables and LED-driver requirements.
+2. Follow the ordered [acceptance checklist](ACCEPTANCE.md).
+3. Use [operation](OPERATION.md) for foreground launch and Foxglove.
+
+There is no automatic robot startup service. Firmware is already flashed on this
+board; full power-cycle acceptance and physical IO remain pending.
+
+For the original Pi version, use the complete
+[Pi installation guide at the baseline revision](https://github.com/jameselsey/robotics/blob/8100627c087d5cc25e0c40bdf27b5d8a42e131bf/docs/INSTALL.md).

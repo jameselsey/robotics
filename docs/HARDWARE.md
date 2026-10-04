@@ -1,4 +1,4 @@
-# Hardware
+# Original Pi chassis build
 
 > These photographs, power arrangements, and build notes describe the Raspberry
 > Pi chassis. The VENTUNO has not been wired to the robot. Do not use the Pi power
@@ -9,7 +9,7 @@
 The hardware is evolving as I add new features and improvements, I wanted to make it as modular as possible so I can add new layers and move modules around.
 
 ## Chassis
-The chassis is a Xiaor Geek tank model, these are easy to find on Amazon or AliExpress for around AUD$120, it will come with 2 12v DC motors.
+The chassis is a Xiaor Geek tank model, supplied with two 12 V DC motors.
 
 I had to make a few modifications to this, I needed to extend the front bay so that a Ryobi battery could fit, I used some scrap PVC pipe flattened with a heat gun to make some extension brackets.
 

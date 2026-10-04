@@ -1,0 +1,44 @@
+# Human-readable workflow label in GitHub Actions.
+name: ARM64 software checks
+# Validate pushes, pull requests and explicit operator runs.
+on:
+  # Check every pushed revision; this job cannot deploy.
+  push:
+  # Check proposed revisions before review.
+  pull_request:
+  # Allow an explicit run from the Actions UI.
+  workflow_dispatch:
+# Limit the workflow token to repository reads.
+permissions:
+  # Checkout needs read access; no publishing permission is granted.
+  contents: read
+# One isolated software validation job; no board connection.
+jobs:
+  # Build and test the production ARM64 container recipe.
+  software:
+    # Native ARM64 matches the board's ROS/Python ABI without robot devices.
+    runs-on: ubuntu-24.04-arm
+    # Bound uncached ROS builds in minutes.
+    timeout-minutes: 60
+    # Run documentation/config validation before the expensive image build.
+    steps:
+      # Obtain the exact revision under review.
+      - name: Check out source
+        # Immutable actions/checkout v4.2.2 revision.
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      # Fail early on missing local guide paths or headings.
+      - name: Check documentation links
+        # Standard-library checker; requires no host application dependencies.
+        run: python3 tools/check-docs.py
+      # Resolve base, hardware/Nova and bench Compose configurations.
+      - name: Validate Compose profiles
+        # Parses configuration without launching services.
+        run: make config
+      # Avoid relying on the board's local dependency-cache tag.
+      - name: Build from pinned base
+        # Empty override forces the checked-in portable recipe.
+        run: make build ROS_BUILD_ARGS=
+      # Production import smoke, package tests, firmware fixtures and lint.
+      - name: Run isolated software checks
+        # checks has no network, robot devices or credentials.
+        run: make test
