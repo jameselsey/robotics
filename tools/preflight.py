@@ -16,11 +16,19 @@ def check(mode):
     args = ["docker", "compose", "-f", str(ROOT / "docker-compose.yml")]
     if mode in {"robot", "nova"}:
         args += ["-f", str(ROOT / "compose.hardware.yaml")]
+    if mode == "bench":
+        args += ["-f", str(ROOT / "compose.bench.yaml")]
     if mode == "nova":
         args += ["-f", str(ROOT / "compose.nova.yaml")]
-    args += ["--profile", "*", "config", "--format", "json"]
+    args += ["--profile", "bench" if mode == "bench" else "*", "config", "--format", "json"]
     config = json.loads(subprocess.check_output(args, cwd=ROOT, text=True))
     errors = []
+    for name, service in config["services"].items():
+        for mount in service.get("tmpfs", []):
+            if not mount.startswith("/"):
+                errors.append(
+                    f"{name}: invalid tmpfs mount {mount!r}; quote comma-containing YAML mount strings"
+                )
     if mode == "build":
         available = shutil.disk_usage(ROOT).free
         print(
@@ -34,6 +42,8 @@ def check(mode):
     )
     if mode == "robot":
         selected.append("ros")
+    if mode == "bench":
+        selected = ["ros-bench", "openwakeword"]
     for name in selected:
         service = config["services"][name]
         for volume in service.get("volumes", []):
@@ -47,7 +57,7 @@ def check(mode):
     custom = next((Path(v["source"]) for v in wake_mounts if v["target"] == "/custom"), None)
     if custom is not None and not list(custom.glob("*.tflite")):
         errors.append(f"Wake-word TFLite models missing under {custom}; run make prepare")
-    if mode != "nova":
+    if mode not in {"nova", "bench"}:
         for name, folder in (("speech", "asr"), ("tts", "tts")):
             mounts = config["services"][name]["volumes"]
             source = Path(
@@ -70,7 +80,7 @@ def check(mode):
                 )
         else:
             errors.append(f"GenieX executable missing: {binary}")
-    if mode != "nova":
+    if mode not in {"nova", "bench"}:
         running = subprocess.check_output(["docker", "ps", "-q"], text=True).split()
         if running:
             containers = json.loads(
@@ -86,13 +96,30 @@ def check(mode):
                         f"Accelerator already used by {container['Name'].lstrip('/')}; switch stacks from its own terminal"
                     )
     if mode in {"robot", "nova"}:
-        errors.append("Robot startup remains gated until phase 4 MCU/voice integration is complete")
+        print("Runtime startup will require the robot MCU firmware and exclusive launch lock.")
+    if mode == "bench":
+        import urllib.request
+
+        env = config["services"]["ros-bench"]["environment"]
+        for key, suffix in (
+            ("SPEECH_URL", "/audio-analytics/v1/api/health"),
+            ("TTS_URL", "/audio-analytics/v1/api/health"),
+            ("GENIEX_BASE_URL", "/models"),
+        ):
+            url = env[key].rstrip("/") + suffix
+            try:
+                with urllib.request.urlopen(url, timeout=3) as response:
+                    response.read(1024)
+            except Exception as exc:
+                errors.append(f"Bench inference unavailable at {url}: {exc}")
     return errors
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("build", "local", "robot", "nova"), default="build")
+    parser.add_argument(
+        "--mode", choices=("build", "local", "robot", "nova", "bench"), default="build"
+    )
     options = parser.parse_args()
     failures = check(options.mode)
     for failure in failures:

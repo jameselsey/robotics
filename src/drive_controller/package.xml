@@ -5,6 +5,7 @@
   <description>Tracked motor control, encoder odometry, diagnostics, and passive calibration</description>
   <maintainer email="james.elsey@gmail.com">James Elsey</maintainer>
   <license>MIT</license>
+  <license>MPL-2.0</license>
 
   <buildtool_depend>python3-setuptools</buildtool_depend>
 
@@ -17,7 +18,6 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>tf_transformations</exec_depend>
-  <exec_depend>python3-gpiozero</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 
   <test_depend>python3-pytest</test_depend>

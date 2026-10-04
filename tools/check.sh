@@ -8,5 +8,5 @@ python3 tools/smoke.py
 python3 -m colcon --log-base /opt/robot/log test --base-paths /opt/robot/src \
   --build-base /opt/robot/build --install-base /opt/robot/install --merge-install
 python3 -m colcon test-result --test-result-base /opt/robot/build --verbose
-python3 -m pytest -p no:cacheprovider -q test
+python3 -m pytest -p no:cacheprovider -q test firmware/test
 make lint-code RUFF=ruff

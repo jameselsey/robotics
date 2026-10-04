@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
 from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
 from launch_ros.actions import Node
 from launch_ros.utilities import evaluate_parameters
@@ -39,9 +39,10 @@ def test_mapping_and_localization_are_mutually_exclusive_and_navigation_opt_in()
     ld = description("bringup", "all.launch.py")
     for saved in ("true", "false"):
         context = defaults(ld, use_saved_map=saved)
+        mapping = next(a for a in ld.entities if isinstance(a, GroupAction))
         conditional = [
             a
-            for a in ld.entities
+            for a in mapping.get_sub_entities()
             if isinstance(a, IncludeLaunchDescription) and a.condition is not None
         ]
         assert len(conditional) == 2
@@ -54,6 +55,18 @@ def test_mapping_and_localization_are_mutually_exclusive_and_navigation_opt_in()
     assert parameters(bridge, context)[0]["max_qos_depth"] == 100
     drive = next(a for a in nodes if a.node_package == "drive_controller")
     assert str(parameters(drive, context)[0]) == "/deployment/drive.yaml"
+    assert parameters(drive, context)[1]["hardware_backend"] == "mcu"
+    bench = defaults(ld, enable_mapping="false", enable_joystick="false", hardware_backend="sim")
+    assert not mapping.condition.evaluate(bench)
+    joystick = next(
+        a
+        for a in ld.entities
+        if isinstance(a, IncludeLaunchDescription) and a.condition is not None
+    )
+    assert not joystick.condition.evaluate(bench)
+    assert parameters(drive, bench)[1]["hardware_backend"] == "sim"
+    bench.launch_configurations["enable_robot_io"] = "false"
+    assert not drive.condition.evaluate(bench)
 
 
 def test_camera_forwarding_and_typed_lidar_and_voice_parameters():
@@ -74,6 +87,7 @@ def test_camera_forwarding_and_typed_lidar_and_voice_parameters():
         )
         == "/dev/video2"
     )
+    assert not camera.condition.evaluate(defaults(ld, enable_camera="false"))
     nodes = [a for a in ld.entities if isinstance(a, Node)]
     voice = next(a for a in nodes if a.node_executable == "voice_agent")
     values = parameters(voice, context)[1]

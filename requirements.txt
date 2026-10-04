@@ -9,3 +9,4 @@ openai==2.44.0
 websockets==16.0
 # Keep ROS Jazzy's NumPy 1.x ABI for distro-built libraries.
 numpy==1.26.4
+msgpack==1.1.2

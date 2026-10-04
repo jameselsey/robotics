@@ -1,125 +1,120 @@
-"""LED and short sound-effect feedback for the voice agent."""
+"""MCU LED feedback and sound effects on the selected audio output device."""
 
+import os
 import subprocess
 import threading
-import time
 
 import numpy as np
-from playsound import playsound
-from rclpy.node import Node
-
-try:
-    from gpiozero import PWMLED
-except Exception:  # pragma: no cover - allows development away from robot GPIO
-    PWMLED = None
+import pyaudio
+from drive_controller.mcu_backend import RouterTransport
 
 
 class LedController:
-    def __init__(self, node: Node, pin: int, pwm_hz: int, amp_gain: float, smooth_alpha: float):
-        self._node = node
-        self._amp_gain = amp_gain
-        self._smooth_alpha = smooth_alpha
+    def __init__(self, node, pin, pwm_hz, amp_gain, smooth_alpha, transport=None):
+        # Legacy pin/frequency parameters accepted for compatibility; firmware owns IO.
+        self._node, self._amp_gain, self._smooth_alpha = node, amp_gain, smooth_alpha
         self._brightness = 0.0
         self._lock = threading.Lock()
-        self._led = None
+        self._stop = threading.Event()
+        self._transport = transport
+        self._thread = threading.Thread(target=self._writer, daemon=True)
+        self._thread.start()
 
-        if PWMLED is None:
-            node.get_logger().warn("gpiozero is not available; LED feedback is disabled.")
+    def _writer(self):
+        if os.environ.get("ROBOT_MODE") == "bench":
             return
-
         try:
-            self._led = PWMLED(pin, frequency=pwm_hz)
-            self.off()
+            if self._transport is None:
+                self._transport = RouterTransport()
+            while not self._stop.is_set():
+                with self._lock:
+                    value = self._brightness
+                self._transport.call("robot_led", value)
+                self._stop.wait(0.05)
         except Exception as exc:
-            node.get_logger().warn(f"Could not initialize LED on GPIO {pin}: {exc}")
-            self._led = None
+            self._node.get_logger().warn(f"MCU LED unavailable: {exc}")
+        finally:
+            if self._transport is not None:
+                try:
+                    self._transport.call("robot_led", 0.0)
+                except Exception:
+                    pass
+                self._transport.close()
 
-    def wake(self) -> None:
+    def wake(self):
         self.set(0.65)
 
-    def off(self) -> None:
+    def off(self):
         self.set(0.0)
 
-    def set(self, value: float) -> None:
-        if self._led is None:
-            return
+    def set(self, value):
         with self._lock:
             self._brightness = max(0.0, min(1.0, value))
-            try:
-                self._led.value = self._brightness
-            except Exception:
-                self._led = None
 
-    def audio_bytes(self, data: bytes) -> None:
-        if self._led is None:
-            return
+    def audio_bytes(self, data):
         if not data:
-            self.set(0.0)
+            self.off()
             return
-        audio = np.frombuffer(data, dtype=np.int16)
-        if audio.size == 0:
-            self.set(0.0)
+        audio = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32)
+        if not audio.size:
             return
-        amp = float(np.sqrt(np.maximum(1e-12, np.mean((audio.astype(np.float32) / 32768.0) ** 2))))
+        amp = float(np.sqrt(np.mean((audio / 32768.0) ** 2)))
         target = min(1.0, self._amp_gain * amp)
         with self._lock:
-            brightness = self._smooth_alpha * self._brightness + (1.0 - self._smooth_alpha) * target
-            self._brightness = max(0.0, min(1.0, brightness))
-            try:
-                self._led.value = self._brightness
-            except Exception:
-                self._led = None
+            self._brightness = (
+                self._smooth_alpha * self._brightness + (1.0 - self._smooth_alpha) * target
+            )
 
-    def close(self) -> None:
-        try:
-            self.off()
-            if self._led is not None:
-                self._led.close()
-        except Exception:
-            pass
+    def close(self):
+        self._stop.set()
+        self._thread.join(timeout=5)
 
 
-def play_sound_with_led(node: Node, led: LedController, sound_path: str, label: str) -> None:
-    """Play an MP3 and drive the LED from the decoded audio amplitude."""
+def play_sound_with_led(node, led, sound_path, label, pa, output_device):
+    """Finish the sound before releasing playback to conversation/wake listening."""
+    stream = None
     try:
-        playsound(sound_path, block=False)
+        rate = (
+            int(pa.get_device_info_by_index(output_device)["defaultSampleRate"])
+            if output_device is not None
+            else 16000
+        )
+        pcm = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                sound_path,
+                "-f",
+                "s16le",
+                "-ac",
+                "1",
+                "-ar",
+                str(rate),
+                "pipe:1",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=10,
+        ).stdout
+        stream = pa.open(
+            format=pyaudio.paInt16,
+            channels=1,
+            rate=rate,
+            output=True,
+            output_device_index=output_device,
+        )
+        frame_bytes = int(rate * 0.02) * 2
+        for start in range(0, len(pcm), frame_bytes):
+            chunk = pcm[start : start + frame_bytes]
+            led.audio_bytes(chunk)
+            stream.write(chunk)
     except Exception as exc:
         node.get_logger().warn(f"Could not play {label} sound: {exc}")
-        return
-
-    def follow_audio() -> None:
-        cmd = [
-            "ffmpeg",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            sound_path,
-            "-f",
-            "s16le",
-            "-acodec",
-            "pcm_s16le",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "pipe:1",
-        ]
-        bytes_per_second = 16000 * 2
-        chunk_bytes = int(bytes_per_second * 0.02)
-        try:
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-                if proc.stdout is None:
-                    return
-                while True:
-                    chunk = proc.stdout.read(chunk_bytes)
-                    if not chunk:
-                        break
-                    led.audio_bytes(chunk)
-                    time.sleep(len(chunk) / bytes_per_second)
-        except Exception as exc:
-            node.get_logger().debug(f"Could not drive LED from {label} sound: {exc}")
-        finally:
-            led.off()
-
-    threading.Thread(target=follow_audio, daemon=True).start()
+    finally:
+        if stream is not None:
+            stream.stop_stream()
+            stream.close()
+        led.off()

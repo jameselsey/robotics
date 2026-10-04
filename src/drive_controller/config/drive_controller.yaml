@@ -1,21 +1,10 @@
 drive_controller:
   ros__parameters:
-    # BTS7960 motor driver GPIO (BCM numbering). Use -1 for hard-wired enable.
-    left_rpwm_pin: 22
-    left_lpwm_pin: 17
-    left_r_en_pin: -1
-    left_l_en_pin: -1
-    right_rpwm_pin: 13
-    right_lpwm_pin: 26
-    right_r_en_pin: -1
-    right_l_en_pin: -1
+    hardware_backend: mcu  # sim is hardware-free and never fabricates encoder movement.
+    command_timeout_seconds: 0.25
+    max_encoder_ticks_per_second: 5000.0  # Recheck against measured encoder maximum.
 
-    # Quadrature encoder GPIO and filtering.
-    left_enc_a: 25
-    left_enc_b: 24
-    right_enc_a: 5
-    right_enc_b: 6
-    enc_bounce_time: 0.0005
+    # Existing inversion/calibration retained; verify after rewiring.
     left_enc_invert: true
     right_enc_invert: false
 

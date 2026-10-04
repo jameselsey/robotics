@@ -147,7 +147,7 @@ async def run_session(
         if run_task in done and not run_task.cancelled():
             exc = run_task.exception()
             if exc is not None:
-                logger.error(f"Nova Sonic agent task failed: {type(exc).__name__}: {exc}")
+                logger.error(f"Voice agent task failed: {type(exc).__name__}: {exc}")
         reason = "session ended"
         if max_task in done:
             reason = "max session duration"
@@ -160,7 +160,7 @@ async def run_session(
             reason = "stop requested"
         elif run_task in done:
             reason = "agent run completed"
-        logger.info(f"Stopping Nova Sonic session: {reason}")
+        logger.info(f"Stopping voice session: {reason}")
         return reason
     finally:
         stop_event.set()

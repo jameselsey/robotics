@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
-# Share the already-built legacy cache on this storage-limited board.
-# Override with DOCKER_BUILDKIT=1 on a host with room for a fresh BuildKit cache.
-export DOCKER_BUILDKIT ?= 0
+# Reuse the validated dependency image when present.
+# Without that local image, build dependencies from the pinned ROS base.
+export DOCKER_BUILDKIT ?= 1
 COMPOSE ?= docker compose
 BASE = -f docker-compose.yml
 HARDWARE = $(BASE) -f compose.hardware.yaml
@@ -9,13 +9,14 @@ NOVA = $(HARDWARE) -f compose.nova.yaml
 ROS_SERVICE ?= ros
 ROS_EXEC = $(COMPOSE) $(BASE) exec $(ROS_SERVICE) /opt/robot/bin/entrypoint.sh
 ARGS ?=
+ROS_BUILD_ARGS ?= $(shell docker image inspect robotics-dependencies:phase3 >/dev/null 2>&1 && echo --build-arg ROS_DEPENDENCIES_IMAGE=robotics-dependencies:phase3)
 MAP_NAME ?= house
 MAP_TOPIC ?= /map
 MAP_SAVE_TIMEOUT ?= 10.0
 ROOMS_CONFIG ?= /config/senses/rooms.yaml
 
 .PHONY: help prepare preflight config build build-docker test lint lint-code \
-	setup-models inference launch launch-navigation launch-localized launch-nova \
+	setup-models inference launch launch-navigation launch-localized launch-nova launch-bench \
 	status logs health shell save-map publish-room-markers navigation-log calibrate-angular \
 	build-rviz rviz
 
@@ -23,7 +24,8 @@ help:
 	@echo "prepare/config/build/test: hardware-independent setup and checks"
 	@echo "setup-models: download ASR/TTS into project runtime folders (internet required)"
 	@echo "inference: local services in foreground; Ctrl-C stops this stack"
-	@echo "launch[-navigation|-localized|-nova]: foreground robot (gated until phase 4)"
+	@echo "launch[-navigation|-localized|-nova]: foreground robot (requires provisioned MCU)"
+	@echo "launch-bench: voice/Foxglove without drive or sensor nodes; reuses existing local inference"
 	@echo "status/logs/health/shell: diagnostics; rviz: optional Linux GUI tool"
 
 prepare:
@@ -34,11 +36,12 @@ preflight:
 
 config:
 	$(COMPOSE) $(BASE) --profile '*' config --quiet
+	$(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench config --quiet
 	$(COMPOSE) $(NOVA) --profile '*' config --quiet
 
 build: preflight config
-	$(COMPOSE) $(BASE) build ros
-	$(COMPOSE) $(BASE) build checks
+	$(COMPOSE) $(BASE) build $(ROS_BUILD_ARGS) ros
+	$(COMPOSE) $(BASE) build $(ROS_BUILD_ARGS) checks
 
 build-docker: build
 
@@ -56,7 +59,10 @@ LINT_FILES = src/senses/senses/voice_agent.py src/senses/senses/voice_config.py 
 	src/senses/test/test_conversation_session.py src/senses/launch \
 	src/bringup/launch/all.launch.py src/bringup/launch/localization.launch.py \
 	src/bringup/test src/tank_description/test src/senses/setup.py \
-	src/drive_controller/setup.py tools test docker/ros/robot-start.py
+	src/drive_controller/setup.py src/drive_controller/drive_controller/mcu_backend.py \
+	src/drive_controller/drive_controller/drive_controller_node.py src/drive_controller/test/test_mcu_backend.py \
+	src/senses/senses/local_backend.py src/senses/senses/local_audio.py \
+	src/senses/senses/audio_feedback.py src/senses/senses/vision_tools.py src/senses/test/test_local_backend.py firmware/test tools test docker/ros/robot-start.py docker/ros/warm-models.py
 lint-code:
 	$(RUFF) check $(LINT_FILES)
 	$(RUFF) format --check $(LINT_FILES)
@@ -68,6 +74,10 @@ setup-models: prepare
 inference:
 	python3 tools/preflight.py --mode local
 	$(COMPOSE) $(BASE) --profile local-voice up
+
+launch-bench: prepare
+	python3 tools/preflight.py --mode bench
+	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
 
 launch:
 	python3 tools/preflight.py --mode robot

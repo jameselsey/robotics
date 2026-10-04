@@ -34,6 +34,11 @@ def generate_launch_description():
                 "voice_params_file",
                 default_value=os.path.join(senses_share_dir, "config", "voice_agent.yaml"),
             ),
+            DeclareLaunchArgument(
+                "voice_backend", default_value=os.environ.get("VOICE_BACKEND", "local")
+            ),
+            DeclareLaunchArgument("enable_robot_io", default_value="true"),
+            DeclareLaunchArgument("enable_camera", default_value="true"),
             DeclareLaunchArgument("camera_device", default_value="/dev/video0"),
             DeclareLaunchArgument("audio_output_device_name", default_value=""),
             DeclareLaunchArgument("audio_input_device_index", default_value="-1"),
@@ -64,6 +69,7 @@ def generate_launch_description():
             ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(eyes_launch_path),
+                condition=IfCondition(LaunchConfiguration("enable_camera")),
                 launch_arguments={"camera_device": LaunchConfiguration("camera_device")}.items(),
             ),
             Node(
@@ -74,6 +80,9 @@ def generate_launch_description():
                 parameters=[
                     LaunchConfiguration("voice_params_file"),
                     {
+                        "voice_backend": ParameterValue(
+                            LaunchConfiguration("voice_backend"), value_type=str
+                        ),
                         "output_device_name": ParameterValue(
                             LaunchConfiguration("audio_output_device_name"), value_type=str
                         ),
@@ -128,6 +137,7 @@ def generate_launch_description():
                 package="senses",
                 executable="room_markers",
                 name="room_marker_publisher",
+                condition=IfCondition(LaunchConfiguration("enable_robot_io")),
                 output="screen",
                 parameters=[
                     {

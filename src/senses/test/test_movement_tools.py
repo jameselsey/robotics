@@ -101,3 +101,26 @@ def test_odometry_callback_extracts_planar_pose_and_velocity():
     assert controller._odom_cache.theta_deg == pytest.approx(90.0)
     assert controller._odom_cache.linear_vel == pytest.approx(0.2)
     assert controller._odom_cache.angular_vel == pytest.approx(-0.1)
+
+
+def test_timed_command_refreshes_lease_and_session_cancel_blocks_late_motion():
+    import threading
+    import time
+    from types import SimpleNamespace
+
+    from senses.movement_tools import MovementController
+
+    messages = []
+    node = SimpleNamespace(create_publisher=lambda *args: SimpleNamespace(publish=messages.append), create_subscription=lambda *args: None)
+    controller = MovementController(node)
+    worker = threading.Thread(target=controller.timed_move, args=(0.1, 0.0, 1.0))
+    worker.start()
+    time.sleep(0.13)
+    controller.cancel_session()
+    worker.join(timeout=1)
+    assert not worker.is_alive()
+    assert sum(msg.linear.x == 0.1 for msg in messages) >= 2
+    assert messages[-1].linear.x == 0
+    before = len(messages)
+    controller.timed_move(0.2, 0.0, 0.1)
+    assert len(messages) == before

@@ -1,10 +1,18 @@
 # Container workflow on VENTUNO Q
 
-Phase 3 provides the Linux build and service infrastructure. **The robot is still
-not ready to drive:** phase 4 must implement local conversation and the STM32
-adapter, finalize launch arguments, and verify firmware/pins. Both the Make
-preflight and image launcher deliberately reject robot startup until then.
-Do not bypass that gate with the old Pi launch commands.
+The Linux stack and phase-4 adapters are implemented. **The robot is still not
+physically ready to drive:** provision compatible VENTUNO MCU firmware and follow
+[the wiring guide](VENTUNO_WIRING.md) first. The launcher holds an exclusive shared
+runtime lock and checks protocol-1 MCU status before starting ROS. No robot launch,
+firmware flash or inference stack restart was performed by the agent.
+
+Local voice is half-duplex Whisper -> GenieX -> Piper. The installed GenieX model
+failed a harmless API structured-tool probe (returned plain text, no `tool_calls`).
+`local_tools_enabled` defaults false; enabling it also requires a fresh runtime
+probe before robot tools become available. Prose is never executed as a tool call.
+Local vision's implementation uses the same VLM API, but camera/movement/map tools
+remain unavailable through local voice until that probe passes. Nova retains its
+existing tools and cloud vision. Full audio/browser/physical acceptance is pending.
 
 ## Build and check without hardware
 
@@ -121,9 +129,9 @@ All services have explicit profiles, so plain `docker compose up` does not silen
 start inference or hardware. Specify a service/profile intentionally. Do not use
 `--profile '*' up`: it includes download tasks, tooling, and both ROS backends.
 
-## Foreground robot workflow (enabled in phase 4)
+## Foreground robot workflow (requires provisioned MCU)
 
-The intended commands are:
+After firmware and wiring acceptance, the user-operated commands are:
 
 ```bash
 make launch
@@ -135,9 +143,10 @@ make launch-nova
 They select one ROS backend with `--abort-on-container-exit` and preserve Ctrl-C
 control. Robot containers use SIGINT with a 30-second cleanup grace period and no
 restart policy. Local ROS waits for inference/wake-word API health; Nova needs only
-wake-word service. `ARGS='name:=value ...'` is forwarded as `ROS_LAUNCH_ARGS`, but
-phase 4 must finalize its consumption alongside backend and hardware selection.
-At phase 3 these commands fail preflight; they cannot yet drive or converse.
+wake-word service. `ARGS='name:=value ...'` forwards quoted launch assignments;
+backend and config selection come from Compose and cannot be overridden there.
+Missing/active/faulted MCU status rejects startup before ROS. Both variants share
+the launch lock; launching a second stack cannot replace the first one.
 
 Only `compose.hardware.yaml` gives ROS access to camera, LiDAR, sound, input, and
 the Router socket. It maps camera/LiDAR to stable container paths `/dev/video0`
@@ -157,7 +166,7 @@ Nova credentials are mounted read-only **only** by `compose.nova.yaml` into
 `ros-nova`. Set `AWS_DIR` to an existing shared-profile directory, with
 `AWS_PROFILE` / `AWS_REGION` as non-secret configuration. Credentials never enter
 images, YAML, or local ROS. Shared credential/config profiles are supported by
-this mount; SSO token refresh/cache behavior needs validation in phase 4.
+this mount; SSO token refresh/cache behavior remains a phase-5 acceptance gate.
 
 ## Diagnostics and calibration
 
@@ -203,3 +212,69 @@ Review the changed versions/hashes, rebuild, and run `make test` before acceptin
 Use the corresponding disposable build stage when regenerating the lock; do not
 install application dependencies into host Python. Update vendor SHAs and image
 digests explicitly and validate them; never replace immutable pins with `latest`.
+
+## Reusing the retained phase-3 dependency layer on this board
+
+`robotics-dependencies:phase3` retains the already-built apt/venv ancestor. To
+reuse it without reinstalling several GB of ROS packages:
+
+```bash
+make build DOCKER_BUILDKIT=1 ROS_BUILD_ARGS='--build-arg ROS_DEPENDENCIES_IMAGE=robotics-dependencies:phase3'
+```
+
+Compose's installed BuildKit client supports this; standalone `docker build`
+with BuildKit requires a buildx plugin which is not installed here. The default
+Dockerfile still builds dependencies from the pinned official ROS base. The
+optional override is local cache reuse, not a portable substitute for that recipe.
+Retain this tag while iterating; deleting ancestor tags can invalidate legacy
+builder cache even when shared image bytes remain on disk.
+
+## Optional live voice fixture check
+
+[check-local-voice.py](../tools/check-local-voice.py) sends an explicitly selected
+WAV to ASR, a fixed arithmetic prompt to GenieX, and generated sentence text to
+Piper. It opens no microphone/speaker, attaches no robot tools and starts no
+services. The phase-4 attempt against the existing prototype ports 8085/8086/18181
+was initially blocked by automatic approval review; after the user explicitly
+approved the fixture/endpoints, it passed ASR, streamed LLM and sentence TTS checks.
+Physical audio/wake detection and the new robot Compose ports remain unverified.
+Use explicit URL arguments to choose existing services; never start a competing
+FastRPC stack to run this test. Its `--help` and imports are safe offline checks.
+
+## Conversational bench test
+
+Run `make build`, then `make launch-bench` from your own terminal. Plain `make build`
+automatically reuses `robotics-dependencies:phase3` when available;
+on other machines it builds dependencies from the pinned base. `ROS_BUILD_ARGS=`
+explicitly requests that fresh dependency build.
+
+Bench starts ROS and openWakeWord, reusing the existing voice demo's ASR (8085),
+Piper (8086), and GenieX (18181) containers. Leave those three containers running.
+They are Docker services using the accelerator, rather than a stray process to kill.
+Before starting ROS, bench loads a persistent ASR session, runs a short LLM request,
+and synthesizes a short TTS response without playback. Startup stops if any check
+fails. The first conversation reuses that ASR session so its model stays loaded.
+For the full robot stack later, stop the demo from its own Compose terminal before
+starting the project's inference services; preflight detects conflicting stacks.
+
+Bench mounts only `/dev/snd`. It starts Foxglove, voice, and robot description.
+Drive, joint states, laser transforms, robot health, room markers, camera, LiDAR,
+joystick, mapping, navigation, and vision are disabled. No Router socket or MCU firmware is needed.
+No odometry is published in this conversational mode.
+The shared launch lock prevents a simultaneous robot launch. Bench rejects `ARGS`
+overrides so simulation cannot accidentally be replaced with real drive IO.
+
+Use `.env` with `AUDIO_INPUT_NAME` (default `Brio`) and `AUDIO_OUTPUT_NAME` (bench default
+`UACDemoV1.0`) matching your attached microphone and USB speaker. Replies and sound
+effects use the selected output's native sample rate (48 kHz on this USB speaker).
+Adjust `AUDIO_GID`
+if the sound-device group differs. If needed, `BENCH_SPEECH_URL`, `BENCH_TTS_URL`, and
+`BENCH_GENIEX_BASE_URL` select other existing local inference endpoints. Preflight
+checks sound devices, wake models, and endpoint liveness without sending audio.
+
+Say **“computer”**, wait for the R2 acknowledgement, then ask a question. Local voice
+is turn-taking: wait for the spoken answer before asking again. Say “go to sleep”
+to finish. Connect Foxglove from your Mac to `ws://<board-IP>:8765`, and view
+`/voice_state` and `/voice_transcript`. Ctrl-C stops the bench ROS/wake stack and
+leaves the external demo inference containers running. Live audio and latency must
+be verified by the user; the recorded fixture check does not establish those.

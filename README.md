@@ -29,8 +29,9 @@ The Pi implementation provides:
 The VENTUNO migration will retain these capabilities while moving Linux
 application dependencies into Docker Compose and GPIO duties to the STM32.
 Local Whisper, GenieX, and Piper services will become the default voice backend;
-Nova will remain selectable. Compose infrastructure is implemented; local voice
-and STM32 integration remain pending.
+Nova will remain selectable. Compose, local conversation and STM32 adapters are implemented and pass isolated software checks.
+Firmware provisioning and hardware acceptance remain pending; local GenieX robot
+tools are gated by structured-tool support.
 
 ## Installation and operation
 
@@ -47,8 +48,7 @@ make test
 
 See [container operation](docs/CONTAINERS.md) for persistent data, model setup,
 service profiles, device configuration, and operator commands. The robot remains
-gated until phase 4 implements the STM32 and local voice adapters. Do not run the
-old Pi GPIO code on VENTUNO. Robot launch/stop remains under your terminal control.
+gated by MCU firmware readiness; see the [wiring and firmware guide](docs/VENTUNO_WIRING.md). Robot launch/stop remains under your terminal control.
 
 Once the robot is running, connect Foxglove from a Mac on the same network to
 `ws://<robot-hostname-or-IP>:8765`. The final VENTUNO connection and acceptance
@@ -81,9 +81,15 @@ The existing chassis uses:
 
 The photographs and existing power arrangements describe the Pi build. VENTUNO
 power requirements and verified motor/encoder/LED pin assignments will be
-provided in phase 4 before rewiring.
+documented in the [VENTUNO wiring guide](docs/VENTUNO_WIRING.md) before rewiring.
 
 ## Why build this?
 
 Mostly curiosity, and the opportunity to learn electronics, hardware design,
 soldering, Python, ROS 2, computer vision, AI, SLAM, navigation, CAD, and 3D printing.
+
+For conversational testing before wiring the robot, run `make build` followed by
+`make launch-bench`. Bench reuses the existing local voice demo and starts Foxglove,
+voice without drive, MCU, or robot sensor nodes. See the
+[bench instructions](docs/CONTAINERS.md#conversational-bench-test) for audio selection
+and the wake word.

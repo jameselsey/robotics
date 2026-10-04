@@ -18,6 +18,12 @@ def parameter_defaults(environ=None) -> dict[str, Any]:
     """Read deployment environment defaults when a voice node is constructed."""
     environ = os.environ if environ is None else environ
     defaults = {
+        "voice_backend": environ.get("VOICE_BACKEND", "local"),
+        "speech_url": environ.get("SPEECH_URL", "http://127.0.0.1:18085"),
+        "tts_url": environ.get("TTS_URL", "http://127.0.0.1:18086"),
+        "geniex_base_url": environ.get("GENIEX_BASE_URL", "http://127.0.0.1:28181/v1"),
+        "geniex_model": environ.get("GENIEX_MODEL", "qualcomm/Qwen3-VL-4B-Instruct"),
+        "local_tools_enabled": False,
         "oww_host": "127.0.0.1",
         "oww_port": 10400,
         "wake_model_name": "computer",
@@ -73,6 +79,12 @@ def parameter_defaults(environ=None) -> dict[str, Any]:
 class VoiceConfig:
     """Settings shared by conversation, inference, audio, and ROS adapters."""
 
+    voice_backend: str
+    speech_url: str
+    tts_url: str
+    geniex_base_url: str
+    geniex_model: str
+    local_tools_enabled: bool
     oww_host: str
     oww_port: int
     wake_model_name: str
@@ -188,4 +200,9 @@ def declare_voice_config(node) -> VoiceConfig:
     values["led_pwm_hz"] = int(node.get_parameter("led_pwm_hz").value)
     values["led_amp_gain"] = float(node.get_parameter("led_amp_gain").value)
     values["led_smooth_alpha"] = float(node.get_parameter("led_smooth_alpha").value)
+    for name in ("voice_backend", "speech_url", "tts_url", "geniex_base_url", "geniex_model"):
+        values[name] = str(node.get_parameter(name).value)
+    values["local_tools_enabled"] = parse_bool(node.get_parameter("local_tools_enabled").value)
+    if values["voice_backend"] not in {"local", "nova"}:
+        raise ValueError("voice_backend must be local or nova")
     return VoiceConfig(**values)

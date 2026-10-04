@@ -21,6 +21,7 @@ from strands_tools import calculator, current_time
 from senses.audio_devices import select_audio_device
 from senses.audio_feedback import LedController, play_sound_with_led
 from senses.conversation_session import run_agent_io, run_session
+from senses.local_backend import close_unused_warm_session, local_session
 from senses.movement_tools import MovementController
 from senses.nova_audio import (
     ActivityTracker,
@@ -44,7 +45,7 @@ except Exception:  # pragma: no cover - lets the node run without AEC installed
 class VoiceAgent(Node):
     def __init__(self):
         super().__init__("voice_agent")
-        self.get_logger().info("Voice agent node started (wake word + Nova Sonic bidi).")
+        self.get_logger().info("Voice agent node starting (wake word + selected voice backend).")
 
         self.state_pub = self.create_publisher(String, "voice_state", 10)
         self.transcript_pub = self.create_publisher(String, "voice_transcript", 10)
@@ -78,6 +79,10 @@ class VoiceAgent(Node):
             aws_region=self.config.aws_region,
             enabled=self.config.vision_enabled,
             frame_timeout_seconds=self.config.vision_frame_timeout_seconds,
+            local_base_url=self.config.geniex_base_url
+            if self.config.voice_backend == "local"
+            else "",
+            local_model=self.config.geniex_model,
         )
 
         try:
@@ -126,6 +131,7 @@ class VoiceAgent(Node):
             with self._conversation_lock:
                 stop_event = self._conversation_stop_event
             if stop_event is not None:
+                self._movement.cancel_session()
                 stop_event.set()
             else:
                 self._manual_wake_event.clear()
@@ -156,6 +162,15 @@ class VoiceAgent(Node):
 
     def destroy_node(self):
         self._stop = True
+        with self._conversation_lock:
+            if self._conversation_stop_event is not None:
+                self._conversation_stop_event.set()
+        if hasattr(self, "_thread"):
+            self._thread.join(timeout=12)
+        try:
+            close_unused_warm_session(self.config.speech_url)
+        except Exception as exc:
+            self.get_logger().warn(f"Unused ASR warm-up session cleanup failed: {exc}")
         self.led.close()
         try:
             if getattr(self, "pa", None):
@@ -173,7 +188,7 @@ class VoiceAgent(Node):
                 sock = socket.create_connection(
                     (self.config.oww_host, self.config.oww_port), timeout=5
                 )
-                sock.settimeout(None)
+                sock.settimeout(3)
                 wyoming_send_event(sock, "detect", {"names": [self.config.wake_model_name]})
                 wyoming_send_event(
                     sock,
@@ -238,12 +253,17 @@ class VoiceAgent(Node):
                 # Close the wake-word mic stream before Nova opens its own low-latency stream.
                 self.get_logger().info(f"Wake word detected (model={detected_name})")
                 self._publish_state("wake_detected")
-                play_sound_with_led(self, self.led, self.sound_path, "wake")
-                time.sleep(self.config.wake_ack_delay)
+                if self.config.voice_backend != "local":
+                    play_sound_with_led(
+                        self, self.led, self.sound_path, "wake", self.pa, self.output_device
+                    )
+                    time.sleep(self.config.wake_ack_delay)
 
                 conversation_reason = asyncio.run(self._run_conversation())
                 if conversation_reason == "stop requested":
-                    play_sound_with_led(self, self.led, self.stop_sound_path, "stop")
+                    play_sound_with_led(
+                        self, self.led, self.stop_sound_path, "stop", self.pa, self.output_device
+                    )
                 self.led.off()
                 self._publish_state("idle")
 
@@ -297,13 +317,28 @@ class VoiceAgent(Node):
         self.transcript_pub.publish(message)
 
     async def _run_conversation(self):
+        self._movement.arm_session()
         self._publish_state("conversation")
         stop_event = threading.Event()
         with self._conversation_lock:
             self._conversation_stop_event = stop_event
         try:
+            if self.config.voice_backend == "local":
+                tools = [calculator, current_time, self._make_sleep_tool(stop_event)]
+                if self.config.local_tools_enabled:
+                    tools += (
+                        self._movement.make_tools()
+                        + self._semantic_map.make_tools()
+                        + self._vision.make_tools()
+                    )
+                else:
+                    self.get_logger().warn(
+                        "Local robot tools disabled until structured-tool validation passes"
+                    )
+                return await local_session(self, stop_event, tools)
             return await self._run_nova_session(stop_event)
         finally:
+            self._movement.cancel_session()
             stop_event.set()
             with self._conversation_lock:
                 if self._conversation_stop_event is stop_event:
@@ -411,9 +446,11 @@ def main(args=None):
     node = VoiceAgent()
     try:
         rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":

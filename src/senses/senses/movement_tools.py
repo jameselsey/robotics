@@ -1,5 +1,6 @@
 """Movement tools for the Strands agent, bound to a ROS2 publisher."""
 
+import functools
 import math
 import threading
 import time
@@ -92,6 +93,10 @@ class MovementController:
         ros_node.create_subscription(Odometry, "/odom", self._odom_callback, 10)
         self._odom_cache: Optional[OdomSnapshot] = None
         self._stop_event = threading.Event()
+        self._session_cancelled = False
+        self._motion_lock = threading.Lock()
+        self._generation = 0
+        self._tool_context = threading.local()
 
     def _odom_callback(self, msg: Odometry) -> None:
         pos = msg.pose.pose.position
@@ -104,20 +109,64 @@ class MovementController:
             angular_vel=msg.twist.twist.angular.z,
         )
 
-    def publish_twist(self, linear_x: float, angular_z: float) -> None:
-        msg = Twist()
-        msg.linear.x = linear_x
-        msg.angular.z = angular_z
-        self._pub.publish(msg)
+    def arm_session(self):
+        with self._motion_lock:
+            self._session_cancelled = False
 
-    def timed_move(self, linear_x: float, angular_z: float, duration_s: float) -> None:
-        self._stop_event.clear()
-        self.publish_twist(linear_x, angular_z)
-        self._stop_event.wait(timeout=duration_s)
+    def cancel_session(self):
+        with self._motion_lock:
+            self._session_cancelled = True
+            self._generation += 1
+            self._stop_event.set()
         self.publish_twist(0.0, 0.0)
 
+    def _begin_motion(self):
+        with self._motion_lock:
+            if self._session_cancelled or getattr(self._tool_context, "generation", self._generation) != self._generation:
+                return False
+            self._stop_event.clear()
+            return True
+
+    def _session_tool(self, function):
+        generation = self._generation
+        @functools.wraps(function)
+        def scoped(*args, **kwargs):
+            previous = getattr(self._tool_context, 'generation', None)
+            self._tool_context.generation = generation
+            try:
+                if generation != self._generation or self._session_cancelled:
+                    return "ERROR: Voice session ended; motion was not started."
+                return function(*args, **kwargs)
+            finally:
+                if previous is None:
+                    del self._tool_context.generation
+                else:
+                    self._tool_context.generation = previous
+        return scoped
+
+    def publish_twist(self, linear_x: float, angular_z: float) -> None:
+        with self._motion_lock:
+            if (linear_x or angular_z) and (self._session_cancelled or getattr(self._tool_context, "generation", self._generation) != self._generation):
+                return
+            msg = Twist()
+            msg.linear.x = linear_x
+            msg.angular.z = angular_z
+            self._pub.publish(msg)
+
+    def timed_move(self, linear_x: float, angular_z: float, duration_s: float) -> None:
+        if not self._begin_motion():
+            return
+        deadline = time.monotonic() + duration_s
+        try:
+            while not self._stop_event.is_set() and time.monotonic() < deadline:
+                self.publish_twist(linear_x, angular_z)
+                self._stop_event.wait(timeout=min(0.05, max(0, deadline - time.monotonic())))
+        finally:
+            self.publish_twist(0.0, 0.0)
+
     def drive_distance(self, linear_x: float, distance_m: float, timeout_s: float) -> tuple[bool, float, float]:
-        self._stop_event.clear()
+        if not self._begin_motion():
+            return False, 0.0, 0.0
         snap = self._odom_cache
         if snap is None:
             self.timed_move(linear_x, 0.0, timeout_s)
@@ -132,6 +181,9 @@ class MovementController:
         self.publish_twist(linear_x, 0.0)
         while not self._stop_event.is_set() and time.monotonic() < deadline:
             self._stop_event.wait(timeout=period_s)
+            if self._stop_event.is_set():
+                break
+            self.publish_twist(linear_x, 0.0)
             latest = self._odom_cache
             if latest is None:
                 continue
@@ -146,7 +198,8 @@ class MovementController:
         return False, travelled, time.monotonic() - started_at
 
     def spin_by_degrees(self, angular_z: float, degrees: float, timeout_s: float) -> tuple[bool, float, float]:
-        self._stop_event.clear()
+        if not self._begin_motion():
+            return False, 0.0, 0.0
         snap = self._odom_cache
         if snap is None:
             self.timed_move(0.0, angular_z, timeout_s)
@@ -162,6 +215,9 @@ class MovementController:
         self.publish_twist(0.0, angular_z)
         while not self._stop_event.is_set() and time.monotonic() < deadline:
             self._stop_event.wait(timeout=period_s)
+            if self._stop_event.is_set():
+                break
+            self.publish_twist(0.0, angular_z)
             latest = self._odom_cache
             if latest is None:
                 continue
@@ -180,6 +236,7 @@ class MovementController:
         ctrl = self
 
         @tool
+        @ctrl._session_tool
         def move_forward(speed_ms: float = DEFAULT_LINEAR_SPEED_MS, duration_s: float = 1.0) -> str:
             """Move the robot forward. Use defaults for casual requests unless the user gives a speed or duration."""
             try:
@@ -193,6 +250,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def move_backward(speed_ms: float = DEFAULT_LINEAR_SPEED_MS, duration_s: float = 1.0) -> str:
             """Move the robot backward. Use defaults for casual requests unless the user gives a speed or duration."""
             try:
@@ -206,6 +264,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def drive_forward_distance(distance_m: float = 1.0, speed_ms: float = DEFAULT_DISTANCE_SPEED_MS) -> str:
             """Drive forward by a measured distance in metres using odometry. Use this when the user asks to drive forward a distance such as 1 metre."""
             try:
@@ -225,6 +284,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def drive_backward_distance(distance_m: float = 1.0, speed_ms: float = DEFAULT_DISTANCE_SPEED_MS) -> str:
             """Drive backward by a measured distance in metres using odometry. Use this when the user asks to reverse a distance such as 1 metre."""
             try:
@@ -244,6 +304,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def turn_left(angular_speed_rads: float = DEFAULT_TURN_ANGULAR_SPEED_RADS, duration_s: float = DEFAULT_TURN_DURATION_S) -> str:
             """Turn the robot left briefly. For a full in-place rotation, use spin_on_the_spot instead."""
             try:
@@ -257,6 +318,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def turn_right(angular_speed_rads: float = DEFAULT_TURN_ANGULAR_SPEED_RADS, duration_s: float = DEFAULT_TURN_DURATION_S) -> str:
             """Turn the robot right briefly. For a full in-place rotation, use spin_on_the_spot instead."""
             try:
@@ -270,6 +332,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def spin_on_the_spot(direction: str = "left", degrees: float = DEFAULT_SPIN_DEGREES, angular_speed_rads: float = DEFAULT_SPIN_ANGULAR_SPEED_RADS) -> str:
             """Spin on the spot/in place by rotating the wheels in opposite directions. Use for 'spin on a spot', 'spin on the spot', 'do a 360', or 'turn around fully'."""
             direction_normalized = direction.strip().lower() if isinstance(direction, str) else "left"
@@ -301,6 +364,7 @@ class MovementController:
             return msg
 
         @tool
+        @ctrl._session_tool
         def stop_robot() -> str:
             """Immediately stop all robot motion."""
             ctrl._stop_event.set()
@@ -308,6 +372,7 @@ class MovementController:
             return "Robot stopped"
 
         @tool
+        @ctrl._session_tool
         def get_odometry() -> str:
             """Return the robot's current position and heading from odometry."""
             snap = ctrl._odom_cache

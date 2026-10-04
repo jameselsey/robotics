@@ -7,10 +7,10 @@ unfinished work. The agreed plan originated on 2026-10-03.
 
 ## Current checkpoint
 
-- **Active phase:** 3, reproducible Compose infrastructure.
-- **Implementation:** phase 3 implemented and software-validated; awaiting user review.
-- **User review / commit / push:** phase 2 committed/pushed by the user (`4952a49`); phase 3 changes remain uncommitted for review.
-- **Next step:** review, commit and push phase 3; begin phase 4 only when requested.
+- **Active phase:** 4, local voice and STM32 integration.
+- **Implementation:** phase 3 committed at `ef9580a`; phase 4 software implemented and isolated checks passed; deployment/tool-capability gates remain.
+- **User review / commit / push:** phase 3 and storage cleanup committed by the user (`ef9580a`, `1df466d`); phase 4 changes remain uncommitted.
+- **Next step:** user review/commit of phase-4 changes. The approved live fixture passed; firmware provisioning and local structured-tool support remain deployment gates.
 - **Hardware:** the VENTUNO has not been installed on the chassis or wired to its
   motors, encoders, LED, LiDAR, controller, or robot audio devices. Physical
   acceptance remains pending even if individual peripherals appear on the board.
@@ -19,8 +19,8 @@ unfinished work. The agreed plan originated on 2026-10-03.
 | --- | --- | --- |
 | 1. Preserve and clean | Committed at `d4931db` | Reviewed/pushed by user; local baseline tag verified |
 | 2. ROS packaging/build | Committed at `4952a49` | Five packages build; all 67 colcon results pass |
-| 3. Compose infrastructure | Ready for review | Container builds, 69 individual tests, isolated production smoke pass |
-| 4. Local voice and MCU | Not started | Mock integration, firmware build, and verified wiring guide |
+| 3. Compose infrastructure | Committed at `ef9580a` | Container builds, 69 individual tests, isolated production smoke pass |
+| 4. Local voice and MCU | Software ready for review; gates pending | VENTUNO compile and 94 individual tests pass; live ASR/LLM/TTS fixture passes; structured tools and hardware pending |
 | 5. Integration and handoff | Not started | Software acceptance; physical checks performed by user |
 
 ## Working agreement
@@ -333,10 +333,10 @@ checks do not establish robot readiness.
 
 Suggested phase 2 commit message: `Clean ROS packaging, generated description, and voice configuration`.
 
-## Phase 3 checkpoint — implemented, awaiting review
+## Phase 3 checkpoint — committed at `ef9580a`
 
 Phase 2 is committed/pushed at `4952a49`; the tree was clean at phase 3 start.
-Phase 3 changes remain uncommitted. See [container operations](CONTAINERS.md) for
+The user subsequently committed phase 3 at `ef9580a`. See [container operations](CONTAINERS.md) for
 build, test, model setup, device configuration, and eventual foreground startup.
 
 Implemented:
@@ -428,3 +428,266 @@ the checked-in `make build` / `make test` workflow.
 Free filesystem space increased from approximately 1.8 GiB to **11 GiB** (81%
 used). The three existing local-voice services remained healthy. No service
 was stopped or restarted, and no broad Docker prune was run.
+
+## Phase 4 software checkpoint — reviewable, deployment gates remain
+
+Started from clean `main` at `1df466d` after the user's explicit request. Phase 3
+is committed at `ef9580a` and storage cleanup at `1df466d`; phase 4 remains
+uncommitted. Do not begin phase 5 until requested. These software results do not
+establish that the robot or complete local voice agent works on the chassis.
+
+Implemented:
+
+- Replaced Pi GPIO calls in the drive node with real Router and hardware-free
+  simulator adapters. Preserved command mixing, frames, odometry equations,
+  diagnostics fields, calibration parameters and passive calibration tools.
+  Real odometry never falls back to commanded/inferred motion on missing encoders.
+- Added strict protocol/status validation, signed modular counters, discontinuity
+  limits, finite duty checks and fault latching. Router connection, sends and
+  replies are bounded; the adapter disables automatic reconnection. Restoring
+  communications cannot replay old motor commands.
+- STM32 sketch owns four PWM signals, controlled driver enables, full-cycle
+  quadrature counters and LED PWM. An independent priority-0 Zephyr watchdog
+  checks 250 ms command deadlines every 5 ms. Boot/session/sequence/deadline
+  checks reject stale commands; stop advances the sequence so queued old drive
+  commands cannot undo it. LED output has a separate one-second expiry.
+- Local voice uses persistent Whisper ASR, bounded callback audio, streamed
+  GenieX text and sentence Piper playback. Microphone capture closes before
+  generation/playback; transcripts and joystick session control are retained.
+  Errors/timeouts/cancellation join tasks and close streams. Wake/stop sounds now
+  finish on the selected output device before the next audio owner starts.
+- LED feedback is coalesced in a separate worker; audio callbacks do not block on
+  RPC. Local VLM camera client is implemented, and stale frames are rejected.
+  Nova remains selectable with the existing cloud tools and audio processing.
+- Voice motion refreshes the command lease during bounded moves. Session
+  cancellation sends zero and invalidates old tool generations, preventing late
+  worker calls from starting motion in a later session.
+- Launcher forwards typed/configured backend and deployment arguments, holds a
+  shared exclusive state-file lock through foreground ROS execution, and checks
+  MCU status before starting ROS. Both Compose variants share that lock.
+  Added voice state and wheel diagnostics to the Foxglove whitelist.
+- [Wiring guide](VENTUNO_WIRING.md) documents exact MCU header/port assignments,
+  orientation, enables, power/logic boundaries, firmware setup and staged checks.
+  Pins are source-verified against the official PDF and core 1.0.0 PWM map;
+  conflicting D10 and D20/D21 claims are avoided. Driver/encoder electrical specs
+  remain pending: the user does not remember the exact modules.
+- Vendored Arduino's actual Router client/logger from the digest-pinned Python
+  image with unchanged SPDX headers, file hashes, MPL license and provenance.
+  Robot-specific transport policy is in the adapter, not in those copies. Added
+  hash-pinned ARM64 `msgpack==1.1.2`; existing Python pins are unchanged.
+
+Validation:
+
+- Official Arduino package index lists core **1.0.0** with VENTUNO Q. Installed it
+  into `/tmp/robotics-phase4`, not the host toolchain. Correct target
+  `arduino:zephyr:ventunoq` compiles with pinned Router/RPC dependencies:
+  **107,012 bytes program storage; 45,516 bytes global data**. No upload occurred.
+  The board's normal CLI still lists only UNO Q, confirming it was not upgraded.
+- `make build DOCKER_BUILDKIT=1 ROS_BUILD_ARGS='--build-arg ROS_DEPENDENCIES_IMAGE=robotics-dependencies:phase3'`
+  and `make test` pass. **89 individual ROS pytest checks** (91 colcon results
+  including two CTest wrappers) plus **five deployment/native firmware checks**
+  total **94 individual tests**, with zero errors, failures or skips.
+- Native C++ tests compile the actual sketch with fake GPIO/time APIs and execute
+  lease expiry, sequence/owner/reset rejection, stop ordering, zero/disable
+  outputs, full-cycle quadrature, bounce, LED expiry and clock wraparound. This
+  does not test Zephyr scheduling, interrupt throughput or electrical behavior.
+- Real vendored Router client tested over a fake Unix socket with fragmented
+  replies and bounded missing-socket failure. Local ASR handshake/protocol,
+  stream backpressure, cancellation, playback failure, PCM validation, microphone
+  overflow and motion lease/session cancellation pass with harmless mocks.
+- Production imports, real local Strands agent construction and actual movement
+  tool schemas, WebRTC construction, MP3 decode, URDF/vendor/launch inspection,
+  and `pip check` pass. Checks image has no network, hardware or credentials.
+- Actual runtime passes UID-1000/read-only checks, installed MPL license discovery
+  and prompt failure on missing Router. Both Compose configurations validate.
+  Ruff lint/format passes for **33 files**; **57 Python files** and five manifests
+  parse; shell syntax and `git diff --check` pass.
+
+Observed gates:
+
+- A harmless structured-tool request to the **existing** GenieX service/model
+  (`qualcomm/Qwen3-VL-4B-Instruct`, prototype port 18181) returned plain text `7`
+  and **no API `tool_calls`**. Local robot tools default disabled. Enabling
+  `local_tools_enabled` still requires a fresh harmless runtime API probe before
+  attaching motion/map/vision tools. No prose/JSON text is executed as a tool call.
+  Existing Nova tools remain available when that backend is selected.
+- The additional live fixture attempt was initially rejected by automatic approval
+  review for missing specific payload/destination authorization. The user then
+  explicitly approved the recorded fixture and three existing loopback endpoints.
+  [check-local-voice.py](../tools/check-local-voice.py) subsequently **passed**:
+  `/home/arduino/dev/voice/results/question.wav` -> persistent ASR at 8085 returned
+  a 17-character transcript; a fixed arithmetic prompt -> streamed GenieX at
+  18181 returned 21 characters; one sentence -> Piper at 8086 returned **65,024
+  valid PCM bytes**. ASR was closed once at test end. No microphone, speaker or
+  robot tools were opened, and no service was restarted. This validates the
+  existing prototype endpoints/model fixtures, not physical audio, wake detection,
+  or the new Compose ports 18085/18086/28181 running together on the robot.
+- Core 1.0.0 compilation does not establish compatibility with this board's
+  installed MCU base firmware/Router or a supported upload procedure. Resolve
+  firmware provisioning and reboot persistence before launch; no UNO image may
+  be flashed. Pins, logic thresholds, power, watchdog stopping latency, encoder
+  direction/resolution and calibration require user-operated physical checks.
+- Mac/Foxglove rendering, Xbox control, actual audio devices, camera vision,
+  navigation and full integration remain phase-5/physical acceptance work.
+  SSO token refresh/read-only credential-cache behavior also remains unverified.
+
+Operational record:
+
+- Existing three `local-voice-*` services remain healthy and untouched. No robot
+  launch, inference service start/stop/restart, MCU upload, host dependency install,
+  permission change or board-service change was performed. The harmless GenieX
+  tool probe and explicitly approved live fixture used existing inference services.
+- Retained `robotics-dependencies:phase3` at image ancestor `84fd9f6c4e2b` for local
+  cache reuse. Legacy builds whose ancestor references were removed tried to
+  recreate the apt layer; those specific builds were canceled. Compose's BuildKit
+  client reuses this layer. Standalone BuildKit needs a missing buildx plugin;
+  no plugin was installed. The default Dockerfile remains a fresh build from the
+  pinned official ROS base, with an optional explicit dependency-image override.
+- About **7.3 GiB free** remained; the disposable isolated Arduino compile tools
+  account for about **2.2 GiB** under `/tmp/robotics-phase4`. Logs and artifacts
+  there are disposable; pinned source/build/test instructions are checked in.
+  No unrelated images, models, services or storage were pruned during phase 4.
+
+Suggested commit message:
+`Add local voice and safe VENTUNO MCU integration with wiring guidance`.
+
+### Phase 4 review follow-up: conversational bench
+
+User requested a hardware-free conversational launch and single-word build targets.
+`make build` now selects the existing pinned dependency cache automatically
+when present. `make launch-bench` reuses the running voice demo endpoints, starts only
+ROS/wake services, exposes audio but no Router socket, and forces simulated drive with
+camera/LiDAR/joystick/mapping/navigation/vision disabled. Shared startup locking remains.
+Bench configuration and inference liveness preflight passed. No robot processes or
+external demo services were started/stopped by the agent. User live audio/Foxglove/latency
+acceptance remains pending. Phase 4 remains uncommitted and phase 5 has not started.
+
+Bench build follow-up: the first BuildKit repeat export encountered a missing parent
+snapshot; the legacy builder also stalled preparing layers and was interrupted.
+The Dockerfile now starts directly from the selected dependency image and skips apt/venv
+setup when that validated cache exists, avoiding unused dependency-stage builds.
+BuildKit remains the default. Targeted bench launcher tests (2) and changed-file Ruff
+checks passed; final rebuilt-image/full-suite results are recorded below.
+
+Final bench checkpoint: plain `make build` succeeded, including a repeat cached build
+with the final runtime sources. `make test` passed all 91 colcon results and six
+additional deployment/native-firmware checks; `make lint` passed all 33 files.
+Base/hardware/Nova/bench Compose configuration, bench endpoint/device preflight, and
+`git diff --check` passed. Logs: `/tmp/robotics-phase4/bench-build-checkpoint.log`,
+`bench-test.log`, and `bench-lint.log`. No ROS/wake services were launched, no MCU was
+flashed, and the existing ASR/TTS/GenieX demo containers remain running.
+
+Bench startup correction: user launch revealed `no such service: openwakeword` because
+wake-word was absent from the bench profile. Added bench to its profiles and changed
+bench preflight to resolve the actual bench profile rather than all profiles. Verified
+that the resolved service set is exactly `ros-bench` plus `openwakeword`, every dependency
+exists, and bench preflight passes. No image rebuild is needed for this host Compose/
+preflight correction. User must retry `make launch-bench`; agent launched nothing.
+
+Bench tmpfs correction: unquoted comma-containing strings in YAML flow lists split
+`size=256m` / `size=64m` into separate mount entries. Quoted both ROS and inference
+tmpfs strings; verified every resolved tmpfs path is absolute, the options remain
+in their mount strings, all Compose configurations pass, and bench preflight passes.
+Preflight now detects this malformed-mount case. No images or robot processes changed;
+user can retry `make launch-bench` without rebuilding.
+
+Bench ROS argument correction: user launch failed on empty
+`audio_output_device_name:=`. Launcher now omits empty optional environment-derived
+arguments so launch-file defaults apply. Regression checks use the actual installed
+ROS parser (including a named output containing spaces), not just string assertions.
+All five targeted launch tests pass; the exact bench command loads using `--show-args`
+without executing nodes. Plain `make build`, full `make test` (91 colcon results plus
+seven deployment/native checks), and `make lint` pass. Bench preflight and sound-device
+enumeration under the service's UID/device mounts pass: Brio 100 input and board output
+are visible. Running services are the healthy external ASR/TTS/GenieX demo and healthy
+project wake-word service; no Foxglove listener or competing running robot found.
+Stopped historical Arduino containers and the created legacy-build container do not
+occupy accelerator/ports. No services were stopped/restarted and no ROS nodes launched.
+User must retry `make launch-bench`; actual node startup and live conversation remain
+unverified under the repository's user-launch operating rule. Updated runtime image is
+already built, so this retry requires no user build. Logs under `/tmp/robotics-phase4/`:
+`bench-launch-introspection.log`, `bench-audio-devices.log`, `bench-empty-args-build.log`,
+`bench-empty-args-test.log`, `bench-empty-args-lint.log`.
+
+Live bench voice diagnosis: user verified wake detection but no reply. Logs show two
+ASR sessions accepting audio/speech onset yet emitting no final transcript before client
+shutdown. A close-request ReadTimeout masked the preceding ASR failure. The approved
+question.wav fixture still passes ASR/GenieX/Piper, narrowing the issue to live capture/
+endpointing, not a general inference outage. The RMS-based client cutoff could stop
+capture after startup noise plus a 600ms quiet gap before the question. Replaced that
+cutoff with continuous live frames until native ASR final transcript (bounded capture
+and padding), preserve primary failures during close timeout, and added explicit
+listening/transcription/generation/TTS stage logs. New fixture check with updated code
+passes (17 transcript chars, 21 reply chars, 65024 PCM bytes). This does not prove the
+user's live microphone problem resolved; a live retry remains required.
+
+At user request bench now disables drive controller, joint state publisher, laser TF,
+robot health monitor and room markers instead of running simulated IO. Full robot
+launch retains these by default. Bench still publishes robot description and Foxglove/
+voice topics. Voice Ctrl-C cleanup now uses try_shutdown to avoid double-shutdown spam.
+Added regression cases for startup noise/quiet gap followed by actual speech and cleanup
+failure preserving the original error. No robot services were launched or restarted.
+
+Final voice/bench checkpoint: images rebuilt; 93 colcon results and seven deployment/
+firmware checks pass; lint/format (33 files), bench preflight, and diff checks pass.
+The updated image is ready for user `make launch-bench`; no user rebuild required.
+
+Bench cold-start/USB audio follow-up (2026-10-04): the live Japan question was
+transcribed at 01:48:04 UTC, with TTS beginning at 01:48:30 and playback ending
+at 01:48:33. GenieX initialized its model during that request; warm retries
+reached TTS in 0.44 seconds. Uptime indicated a reboot around 22:00 UTC on Oct 3;
+boot journal calendar dates are inconsistent. A later turn had microphone overflow.
+
+Bench now loads ASR, performs bounded LLM inference and TTS synthesis before ROS
+starts, under the existing launch lock. The retained ASR session is handed to the
+first conversation because explicit session close unloads the vendor ASR engine.
+Unused warm sessions are closed on voice-node shutdown. Failures block ROS startup.
+Bench selects the attached `UACDemoV1.0` USB speaker by default, with `.env` override.
+Device capability checks showed it rejects 22.05 kHz but accepts 48 kHz mono;
+reply PCM is resampled with streaming state and sound effects decode at its native
+rate. This fixes both the board-default routing and the USB format mismatch.
+
+Live readiness requests and retained-ASR WebSocket handshake passed against the
+existing demo endpoints in 1.1 seconds when warm, without opening audio devices.
+Regression tests cover retained sessions, warm-up failures and split-sample USB
+resampling. Build and production imports pass; 95 colcon results and 11 additional
+checks pass, with lint/format passing for 35 files. Final build/check logs are `/tmp/robotics-bench-warm-build.log` and
+`/tmp/robotics-bench-warm-test.log`. Physical speaker output remains awaiting user
+relaunch/listening verification; the agent has not launched, stopped or restarted
+ROS or inference services. Phase 4 remains uncommitted, awaiting review; phase 5
+has not begun.
+
+Acknowledgement readiness follow-up (2026-10-04): user confirms replies are now
+audible, but reports missing the beginning of a question after the wake sound.
+Live logs showed wake detection at 02:34:49.67 and listening at 02:34:52.76 UTC.
+Local acknowledgement now runs only after agent/ASR setup, WebSocket handshake
+and microphone open. Microphone callbacks discard acknowledgement audio, then
+accept question frames immediately when the sound finishes; the legacy post-ack
+delay is bypassed for local voice. Playback is joined before cancellation returns
+audio to wake detection. Nova activation ordering remains unchanged.
+Regression coverage checks microphone-before-ack ordering, acknowledgement echo
+discard, immediate question delivery and capture cleanup on cancellation.
+Final images rebuilt; 97 colcon results and 11 additional checks pass, with
+lint/format passing for all 35 files. User confirms USB speaker replies are audible.
+Build/check logs: `/tmp/robotics-bench-ready-build.log` and
+`/tmp/robotics-bench-ready-test.log`. User relaunch and live timing verification
+remain pending; no robotics processes were started, stopped or restarted.
+Phase 4 remains uncommitted and awaiting review.
+
+Voice preference/reply logging follow-up (2026-10-04): user confirms the new
+acknowledgement timing is better. Local assistant replies now log once in full
+when generation finishes (`Local assistant reply:`), alongside existing ASR input
+logs and streamed Foxglove transcripts. This indicates generated text, not proof
+of completed audible playback.
+
+The live TTS models catalog at demo port 8086 and installed accelerated Piper
+`config.json` both expose only English voice `default` (neutral); there is no
+British female option on this model. No voice name was invented or vendor model
+metadata altered. The requested accent would require a different voice model/TTS
+implementation and remains unimplemented. Strands still receives Whisper text
+and uses its OpenAI-compatible adapter to the local GenieX Qwen3-VL-4B model;
+sentence output goes to local accelerated Piper, then USB playback.
+Build/check logs: `/tmp/robotics-bench-reply-build.log` and
+`/tmp/robotics-bench-reply-test.log`. Final images rebuilt; 97 colcon results and
+11 additional checks pass, with lint/format passing for 35 files. User relaunch
+is needed to see the new reply logs. No runtime process was relaunched by the agent.

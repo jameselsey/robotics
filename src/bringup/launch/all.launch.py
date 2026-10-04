@@ -2,7 +2,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -22,7 +22,10 @@ def generate_launch_description():
     )
 
     # Create an inclusion action for the joystick launch
-    joystick_launch = IncludeLaunchDescription(PythonLaunchDescriptionSource(joystick_launch_path))
+    joystick_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(joystick_launch_path),
+        condition=IfCondition(LaunchConfiguration("enable_joystick")),
+    )
 
     # Define the foxglove_bridge node
     foxglove_bridge_node = Node(
@@ -81,6 +84,8 @@ def generate_launch_description():
                     r"^(.*/)?foxglove_health$",
                     r"^(.*/)?navigation_diagnostics$",
                     r"^(.*/)?voice_transcript$",
+                    r"^(.*/)?voice_state$",
+                    r"^(.*/)?wheel_diagnostics$",
                 ],
             }
         ],
@@ -94,8 +99,12 @@ def generate_launch_description():
         package="drive_controller",
         executable="drive_controller",
         name="drive_controller",
+        condition=IfCondition(LaunchConfiguration("enable_robot_io")),
         output="screen",
-        parameters=[LaunchConfiguration("drive_params_file")],
+        parameters=[
+            LaunchConfiguration("drive_params_file"),
+            {"hardware_backend": LaunchConfiguration("hardware_backend")},
+        ],
     )
 
     # robot description node to get the urdf onto /robot_description
@@ -115,11 +124,13 @@ def generate_launch_description():
         package="joint_state_publisher",
         executable="joint_state_publisher",
         name="joint_state_publisher",
+        condition=IfCondition(LaunchConfiguration("enable_robot_io")),
     )
     base_to_laser_tf = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
         name="base_to_laser_tf",
+        condition=IfCondition(LaunchConfiguration("enable_robot_io")),
         respawn=True,
         respawn_delay=2.0,
         arguments=[
@@ -146,6 +157,7 @@ def generate_launch_description():
         package="bringup",
         executable="foxglove_health_monitor.py",
         name="foxglove_health_monitor",
+        condition=IfCondition(LaunchConfiguration("enable_robot_io")),
         output="screen",
         respawn=True,
         respawn_delay=2.0,
@@ -160,6 +172,10 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            DeclareLaunchArgument("enable_robot_io", default_value="true"),
+            DeclareLaunchArgument("hardware_backend", default_value="mcu"),
+            DeclareLaunchArgument("enable_joystick", default_value="true"),
+            DeclareLaunchArgument("enable_mapping", default_value="true"),
             DeclareLaunchArgument("foxglove_port", default_value="8765"),
             DeclareLaunchArgument("drive_params_file", default_value=drive_controller_params),
             DeclareLaunchArgument(
@@ -201,20 +217,25 @@ def generate_launch_description():
             base_to_laser_tf,
             foxglove_health_node,
             IncludeLaunchDescription(PythonLaunchDescriptionSource(eyes_launch_path)),
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(slam_launch_path),
-                condition=UnlessCondition(LaunchConfiguration("use_saved_map")),
-            ),
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(localization_launch_path),
-                condition=IfCondition(LaunchConfiguration("use_saved_map")),
-                launch_arguments={
-                    "map": LaunchConfiguration("saved_map_file"),
-                    "pose_file": LaunchConfiguration("localization_pose_file"),
-                    "initial_pose_x": LaunchConfiguration("initial_pose_x"),
-                    "initial_pose_y": LaunchConfiguration("initial_pose_y"),
-                    "initial_pose_yaw": LaunchConfiguration("initial_pose_yaw"),
-                }.items(),
+            GroupAction(
+                condition=IfCondition(LaunchConfiguration("enable_mapping")),
+                actions=[
+                    IncludeLaunchDescription(
+                        PythonLaunchDescriptionSource(slam_launch_path),
+                        condition=UnlessCondition(LaunchConfiguration("use_saved_map")),
+                    ),
+                    IncludeLaunchDescription(
+                        PythonLaunchDescriptionSource(localization_launch_path),
+                        condition=IfCondition(LaunchConfiguration("use_saved_map")),
+                        launch_arguments={
+                            "map": LaunchConfiguration("saved_map_file"),
+                            "pose_file": LaunchConfiguration("localization_pose_file"),
+                            "initial_pose_x": LaunchConfiguration("initial_pose_x"),
+                            "initial_pose_y": LaunchConfiguration("initial_pose_y"),
+                            "initial_pose_yaw": LaunchConfiguration("initial_pose_yaw"),
+                        }.items(),
+                    ),
+                ],
             ),
             TimerAction(
                 period=8.0,

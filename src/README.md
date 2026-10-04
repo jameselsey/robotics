@@ -5,7 +5,7 @@
 | `bringup` | Robot launch orchestration, Foxglove, SLAM, localization, Nav2, and health/pose helpers | `ament_cmake` |
 | `drive_controller` | `/cmd_vel` motor commands, measured encoder odometry, TF, wheel diagnostics, and calibration | `ament_python` |
 | `joystick` | Xbox input, deadman teleoperation, and voice-session controls | `ament_cmake` |
-| `senses` | Nova voice agent, audio feedback, camera launch, vision tools, room markers, and movement/navigation tools | `ament_python` |
+| `senses` | Local/Nova voice agent, audio feedback, camera launch, vision tools, room markers, and movement/navigation tools | `ament_python` |
 | `tank_description` | Robot URDF/Xacro and description resources | `ament_cmake` |
 
 CMake packages can install launch, YAML, URDF, and Python helper scripts without
@@ -16,8 +16,9 @@ console entry points.
 throttle; no custom camera node is needed. Foxglove is launched by `bringup`, not
 by a separate workspace package. The LiDAR driver is built from the pinned `vendor.repos` inside the ROS image.
 
-Pi GPIO remains in the drive controller and voice LED adapter until phase 4.
-Package cleanup, containerization, and local inference integration are tracked
+Drive and voice LED IO now use the MCU Router adapter; Pi GPIO calls are removed.
+Firmware provisioning and electrical/physical checks remain pending in the
+[wiring guide](../docs/VENTUNO_WIRING.md). Progress is tracked
 in the [VENTUNO migration](../docs/VENTUNO_MIGRATION.md).
 
 ## Build and voice boundaries
@@ -33,8 +34,10 @@ Within `senses`, `voice_agent.py` remains the ROS/wake-word adapter.
 the Nova model and holds the unchanged prompt, `conversation_session.py` owns
 async task lifetimes, and `audio_devices.py` selects input/output devices.
 Existing audio processing, vision, movement, and semantic navigation modules
-retain their responsibilities. Local inference and the MCU adapter arrive in
-phase 4. Both acknowledgement sound effects remain installed.
+retain their responsibilities. `local_backend.py` and `local_audio.py` implement
+persistent ASR and bounded half-duplex playback; `mcu_backend.py` owns real/simulated
+IO. Local robot tools require a successful structured-tool probe. Both
+acknowledgement sound effects remain installed.
 
 Python packages install ROS resources through `data_files`; ROS dependencies
 belong in `package.xml`, while the PyPI voice libraries remain in the root

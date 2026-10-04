@@ -1,0 +1,7 @@
+# Bench exposes audio only; no Router socket, camera, LiDAR, or controller.
+services:
+  ros-bench:
+    devices:
+      - ${AUDIO_DEVICE_DIR:-/dev/snd}:/dev/snd
+    group_add:
+      - "${AUDIO_GID:-29}"

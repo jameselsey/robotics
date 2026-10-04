@@ -9,6 +9,7 @@ setup(
     name=package_name,
     version="0.0.1",
     packages=find_packages(exclude=["test"]),
+    package_data={"drive_controller.router_bridge": ["LICENSE.txt", "PROVENANCE.md"]},
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         (os.path.join("share", package_name, "launch"), glob("launch/*.launch.py")),

@@ -18,7 +18,7 @@ x-ros: &ros
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
-  tmpfs: [/tmp:mode=1777,size=256m]
+  tmpfs: ["/tmp:mode=1777,size=256m"]
   logging: *logging
   environment: &ros-env
     HOME: /state/home
@@ -105,7 +105,7 @@ x-audio: &audio
     TTS_AUDIO_OUT: tts.audio.out
     TTS_MODELS: tts.models
     SD_ENABLE_PULSE: "0"
-  tmpfs: [/app/uploads:mode=1777,size=64m, /usr/share/qcom/conf.d]
+  tmpfs: ["/app/uploads:mode=1777,size=64m", "/usr/share/qcom/conf.d"]
   healthcheck:
     test: [CMD, curl, -f, http://localhost:8085/audio-analytics/v1/api/health]
     interval: 5s
@@ -113,6 +113,19 @@ x-audio: &audio
     retries: 20
 
 services:
+  ros-bench:
+    <<: *ros
+    profiles: [bench]
+    depends_on:
+      openwakeword: {condition: service_healthy}
+    environment:
+      <<: *ros-env
+      ROBOT_MODE: bench
+      AUDIO_OUTPUT_NAME: "${AUDIO_OUTPUT_NAME:-UACDemoV1.0}"
+      SPEECH_URL: "${BENCH_SPEECH_URL:-http://127.0.0.1:8085}"
+      TTS_URL: "${BENCH_TTS_URL:-http://127.0.0.1:8086}"
+      GENIEX_BASE_URL: "${BENCH_GENIEX_BASE_URL:-http://127.0.0.1:18181/v1}"
+
   ros:
     <<: *ros
     profiles: [robot]
@@ -144,7 +157,7 @@ services:
   openwakeword:
     image: rhasspy/wyoming-openwakeword@sha256:b2ddb3d6fe719c88619a2bfcbd96cf74c0f81cef90f6a479eeb7b8aab59e5a13
     platform: linux/arm64
-    profiles: [robot, nova, local-voice]
+    profiles: [robot, nova, local-voice, bench]
     restart: "no"
     logging: *logging
     ports: ["127.0.0.1:${WAKE_PORT:-10400}:10400"]

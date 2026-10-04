@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import threading
 import time
 
@@ -22,11 +23,7 @@ def _normalise_image_format(format_text: str) -> str:
 
 
 def _extract_text(response: dict) -> str:
-    content = (
-        response.get("output", {})
-        .get("message", {})
-        .get("content", [])
-    )
+    content = response.get("output", {}).get("message", {}).get("content", [])
     parts = []
     for item in content:
         text = item.get("text")
@@ -48,7 +45,11 @@ class VisionController:
         aws_region: str,
         enabled: bool = True,
         frame_timeout_seconds: float = 3.0,
+        local_base_url: str = "",
+        local_model: str = "",
     ):
+        self._local_base_url = local_base_url
+        self._local_model = local_model
         self._node = ros_node
         self._topic = topic
         self._model_id = model_id
@@ -78,6 +79,8 @@ class VisionController:
         with self._condition:
             while self._latest_frame is None and time.monotonic() < deadline:
                 self._condition.wait(timeout=0.2)
+            if time.monotonic() - self._latest_frame_time > self._frame_timeout_seconds:
+                return None
             return self._latest_frame
 
     def _client(self):
@@ -113,6 +116,38 @@ class VisionController:
             )
 
             try:
+                if ctrl._local_base_url:
+                    from openai import OpenAI
+
+                    encoded = base64.b64encode(image_bytes).decode()
+                    with OpenAI(
+                        base_url=ctrl._local_base_url,
+                        api_key="local-no-auth",
+                        timeout=30,
+                        max_retries=0,
+                    ) as client:
+                        result = client.chat.completions.create(
+                            model=ctrl._local_model,
+                            messages=[
+                                {
+                                    "role": "user",
+                                    "content": [
+                                        {"type": "text", "text": prompt},
+                                        {
+                                            "type": "image_url",
+                                            "image_url": {
+                                                "url": f"data:image/{image_format};base64,{encoded}"
+                                            },
+                                        },
+                                    ],
+                                }
+                            ],
+                            max_tokens=300,
+                            temperature=0.2,
+                        )
+                    return (
+                        result.choices[0].message.content or "ERROR: Vision model returned no text."
+                    )
                 response = ctrl._client().converse(
                     modelId=ctrl._model_id,
                     messages=[
@@ -136,7 +171,9 @@ class VisionController:
                     },
                 )
             except Exception as exc:
-                ctrl._node.get_logger().warn(f"Vision Bedrock call failed: {type(exc).__name__}: {exc}")
+                ctrl._node.get_logger().warn(
+                    f"Vision Bedrock call failed: {type(exc).__name__}: {exc}"
+                )
                 return f"ERROR: Vision request failed: {type(exc).__name__}: {exc}"
 
             text = _extract_text(response)

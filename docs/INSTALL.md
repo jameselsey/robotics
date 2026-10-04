@@ -8,13 +8,18 @@ a complete VENTUNO runtime. The robot hardware is not connected.
 
 Follow [VENTUNO migration progress](VENTUNO_MIGRATION.md) and the
 [container workflow](CONTAINERS.md). Phase 3 provides build/tests, pinned vendor
-code, model setup and Compose service configuration. Phase 4 must supply MCU and
-local voice adapters and verified wiring before robot startup is enabled.
+code, model setup and Compose service configuration. Phase 4 supplies MCU/local
+voice adapters and a wiring proposal; firmware provisioning, electrical checks and
+local structured-tool capability remain gates before full robot acceptance.
 Do not install the old Pi ROS/Python dependencies on the VENTUNO host.
 
 The host will still supply kernel drivers, device permissions, Docker, Arduino's
 Router service, and the board's accelerator firmware/runtime interfaces. ROS,
 application Python packages, and custom dependency builds will live in containers.
+
+See the [VENTUNO wiring and firmware guide](VENTUNO_WIRING.md) before connecting
+robot hardware. The compiled MCU sketch has not been flashed; local robot tools
+remain gated by GenieX structured-tool support.
 
 ## Raspberry Pi 5 archive
 
