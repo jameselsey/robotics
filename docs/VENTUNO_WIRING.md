@@ -15,6 +15,13 @@ The host Router and MCU base firmware remain board prerequisites.
 
 ## Orientation and assignments
 
+![Top-view locator and 40-pin HAT header pinout](../img/ventuno-q-headers.svg)
+
+![Signal jumpers to the two drivers, the two encoders and the LED stage](../img/ventuno-q-jumpers.svg)
+
+The diagrams show the selected signal routing. Driver logic VCC, encoder VCC
+and LED power each depend on the actual module or circuit.
+
 Use the **Arduino MCU digital headers**, not the 40-pin Raspberry Pi-style header.
 In the [official full pinout, page 3](https://docs.arduino.cc/resources/pinouts/ABX00181-full-pinout.pdf),
 look down on the component side with Ethernet/USB-A at the bottom. Digital headers
@@ -92,7 +99,7 @@ Source: [sketch](../firmware/robot_io/sketch/sketch.ino) and
 ```bash
 # Compile only; all downloaded tools go below ignored runtime/firmware-build.
 # Requires the board's existing arduino-cli and internet on the first run.
-bash tools/build-firmware.sh
+make firmware-build
 ```
 
 Core 1.0.0 supports `arduino:zephyr:ventunoq:wait_linux_boot=no`. Immediate startup
@@ -103,9 +110,9 @@ artifact/source hash manifest and the resolved vendor properties.
 
 ```bash
 # Verify hashes and show the upload recipe; performs no flash.
-python3 tools/provision-firmware.py
+make firmware-check
 # Explicit provisioning only while MCU headers and motor power are disconnected.
-python3 tools/provision-firmware.py --upload --disconnected-hardware
+make firmware-upload DISCONNECTED_HARDWARE=1
 ```
 
 The provisioner uses the pinned `remoteocd` local recipe, verifies/flashes the
@@ -140,6 +147,23 @@ user-operated launch; queued PWM is never replayed after reconnect. Encoder step
 are full quadrature cycles (four edges), retaining the old `counts_per_rev: 230`
 convention; actual direction/resolution/calibration must be measured again.
 LED output expires independently after one second without refresh.
+
+## Future JST shield
+
+Use the verified jumper assignments as the shield schematic's starting point.
+Plan for separate keyed, silkscreened connectors for left and right driver
+logic, left and right encoders, and the LED stage. Include ground at each
+connector and label the verified supply voltage where a connector carries power.
+Keep battery and motor current on the external BTS7960 wiring.
+
+Before fixing connector pin order or routing the PCB, inspect the existing
+harnesses, verify the BTS7960 input buffer and encoder supply, and scope the
+PWM, enable and encoder signals. Add the required level translation and
+default-low enable pull-downs to the shield, with test pads on both enable
+lines and the four PWM nets. Use Arduino's
+[mechanical CAD and STEP files](https://docs.arduino.cc/hardware/ventuno-q)
+for the header footprint, heatsink and fan clearance, mounting holes and cable
+exits. Check a 1:1 fit template before ordering a prototype.
 
 ## User-operated acceptance sequence
 

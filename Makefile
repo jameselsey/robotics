@@ -18,12 +18,14 @@ ROOMS_CONFIG ?= /config/senses/rooms.yaml
 .PHONY: help prepare preflight config build build-docker test lint lint-code \
 	setup-models inference launch launch-navigation launch-localized launch-nova launch-bench \
 	status logs health shell save-map publish-room-markers navigation-log calibrate-angular \
-	build-rviz rviz
+	build-rviz rviz firmware-build firmware-check firmware-upload
 
 help:
 	@echo "prepare/config/build/test: hardware-independent setup and checks"
 	@echo "setup-models: download ASR/TTS into project runtime folders (internet required)"
 	@echo "inference: local services in foreground; Ctrl-C stops this stack"
+	@echo "firmware-build / firmware-check: compile STM32 firmware / verify the upload recipe"
+	@echo "firmware-upload DISCONNECTED_HARDWARE=1: explicitly flash with headers and motor power disconnected"
 	@echo "launch[-navigation|-localized|-nova]: foreground robot (requires provisioned MCU)"
 	@echo "launch-bench: voice/Foxglove without drive or sensor nodes; reuses existing local inference"
 	@echo "status/logs/health/shell: diagnostics; rviz: optional Linux GUI tool"
@@ -44,6 +46,16 @@ build: preflight config
 	$(COMPOSE) $(BASE) build $(ROS_BUILD_ARGS) checks
 
 build-docker: build
+
+firmware-build:
+	bash tools/build-firmware.sh
+
+firmware-check:
+	python3 tools/provision-firmware.py
+
+firmware-upload:
+	@test "$(DISCONNECTED_HARDWARE)" = 1 || { echo "Disconnect MCU headers and motor power, then rerun with DISCONNECTED_HARDWARE=1."; exit 2; }
+	python3 tools/provision-firmware.py --upload --disconnected-hardware
 
 test:
 	$(COMPOSE) $(BASE) run --rm --no-deps checks

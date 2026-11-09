@@ -39,7 +39,15 @@ the bench guide for endpoints and audio selection.
 The chassis uses two JGA25-371 encoder gear motors, BTS7960 drivers, a Logitech
 Brio webcam/microphone, USB speaker, USB LiDAR and Xbox controller.
 [Build photographs](docs/HARDWARE.md) describe the original Pi chassis and power layout.
-Use the VENTUNO wiring guide for the new board's connections.
+### VENTUNO Q wiring at a glance
+
+Use the STM32 shield sockets highlighted in teal for the robot jumpers.
+Check the [wiring guide](docs/VENTUNO_WIRING.md) for driver logic levels,
+enable pull-downs, encoder supply and bench acceptance before connecting power.
+
+![Top-view locator for the STM32 shield sockets and Qualcomm 40-pin header](img/ventuno-q-headers.svg)
+
+![Jumper connections for both BTS7960 drivers, both encoders and the voice LED](img/ventuno-q-jumpers.svg)
 
 The complete Raspberry Pi 5 version is preserved at the immutable
 [Pi baseline](https://github.com/jameselsey/robotics/tree/8100627c087d5cc25e0c40bdf27b5d8a42e131bf).

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 735" role="img" aria-labelledby="title desc">
+<title id="title">Ventuno Q robot jumper wiring</title><desc id="desc">Connections for left and right motor PWM and enable, two quadrature encoders, and the voice LED.</desc>
+<g font-family="system-ui, sans-serif">
+<rect x="0" y="0" width="1000" height="735" rx="18" fill="#f5f8fc" stroke="none"/>
+<text x="26" y="45" fill="#12253b" font-size="30" font-weight="700" text-anchor="start">Ventuno Q robot jumper wiring</text>
+<text x="26" y="75" fill="#425c74" font-size="17" font-weight="500" text-anchor="start">STM32 shield sockets on the left  •  One line per signal jumper</text>
+<text x="74" y="116" fill="#007c72" font-size="15" font-weight="700" text-anchor="start">VENTUNO Q</text>
+<text x="430" y="116" fill="#007c72" font-size="15" font-weight="700" text-anchor="start">DEVICE INPUT / OUTPUT</text>
+<rect x="26" y="134" width="948" height="100" rx="8" fill="#ffffff" stroke="#cfdae5"/>
+<text x="430" y="156" fill="#1859a6" font-size="16" font-weight="700" text-anchor="start">Left BTS7960 module</text>
+<rect x="74" y="158" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="174" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D3</text>
+<path d="M142 169H409V169" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="169" r="4" fill="#1859a6"/>
+<text x="430" y="174" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">RPWM</text>
+<rect x="74" y="183" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="199" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D5</text>
+<path d="M142 194H409V194" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="194" r="4" fill="#1859a6"/>
+<text x="430" y="199" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">LPWM</text>
+<rect x="74" y="208" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="224" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D7</text>
+<path d="M142 219H409V219" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="219" r="4" fill="#1859a6"/>
+<text x="430" y="224" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">R_EN + L_EN, joined at module</text>
+<rect x="26" y="242" width="948" height="100" rx="8" fill="#ffffff" stroke="#cfdae5"/>
+<text x="430" y="264" fill="#1859a6" font-size="16" font-weight="700" text-anchor="start">Right BTS7960 module</text>
+<rect x="74" y="266" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="282" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D6</text>
+<path d="M142 277H409V277" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="277" r="4" fill="#1859a6"/>
+<text x="430" y="282" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">RPWM</text>
+<rect x="74" y="291" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="307" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D9</text>
+<path d="M142 302H409V302" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="302" r="4" fill="#1859a6"/>
+<text x="430" y="307" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">LPWM</text>
+<rect x="74" y="316" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="332" fill="#1859a6" font-size="15" font-weight="700" text-anchor="middle">D8</text>
+<path d="M142 327H409V327" fill="none" stroke="#1859a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="327" r="4" fill="#1859a6"/>
+<text x="430" y="332" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">R_EN + L_EN, joined at module</text>
+<rect x="26" y="350" width="948" height="75" rx="8" fill="#ffffff" stroke="#cfdae5"/>
+<text x="430" y="372" fill="#007c72" font-size="16" font-weight="700" text-anchor="start">Left wheel encoder</text>
+<rect x="74" y="374" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="390" fill="#007c72" font-size="15" font-weight="700" text-anchor="middle">D0</text>
+<path d="M142 385H409V385" fill="none" stroke="#007c72" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="385" r="4" fill="#007c72"/>
+<text x="430" y="390" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">Channel A</text>
+<rect x="74" y="399" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="415" fill="#007c72" font-size="15" font-weight="700" text-anchor="middle">D1</text>
+<path d="M142 410H409V410" fill="none" stroke="#007c72" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="410" r="4" fill="#007c72"/>
+<text x="430" y="415" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">Channel B</text>
+<rect x="26" y="433" width="948" height="75" rx="8" fill="#ffffff" stroke="#cfdae5"/>
+<text x="430" y="455" fill="#007c72" font-size="16" font-weight="700" text-anchor="start">Right wheel encoder</text>
+<rect x="74" y="457" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="473" fill="#007c72" font-size="15" font-weight="700" text-anchor="middle">D2</text>
+<path d="M142 468H409V468" fill="none" stroke="#007c72" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="468" r="4" fill="#007c72"/>
+<text x="430" y="473" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">Channel A</text>
+<rect x="74" y="482" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="498" fill="#007c72" font-size="15" font-weight="700" text-anchor="middle">D4</text>
+<path d="M142 493H409V493" fill="none" stroke="#007c72" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="493" r="4" fill="#007c72"/>
+<text x="430" y="498" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">Channel B</text>
+<rect x="26" y="516" width="948" height="75" rx="8" fill="#ffffff" stroke="#cfdae5"/>
+<text x="430" y="538" fill="#a94c10" font-size="16" font-weight="700" text-anchor="start">Voice LED</text>
+<rect x="74" y="540" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="556" fill="#a94c10" font-size="15" font-weight="700" text-anchor="middle">D11</text>
+<path d="M142 551H409V551" fill="none" stroke="#a94c10" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="551" r="4" fill="#a94c10"/>
+<text x="430" y="556" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">PWM input on transistor / MOSFET LED stage</text>
+<rect x="74" y="565" width="68" height="22" rx="4" fill="#eff5fa" stroke="none"/>
+<text x="108" y="581" fill="#a94c10" font-size="15" font-weight="700" text-anchor="middle">GND</text>
+<path d="M142 576H409V576" fill="none" stroke="#a94c10" stroke-width="2" stroke-linecap="round"/>
+<circle cx="409" cy="576" r="4" fill="#a94c10"/>
+<text x="430" y="581" fill="#12253b" font-size="15" font-weight="500" text-anchor="start">LED stage signal ground</text>
+<rect x="26" y="605" width="948" height="111" rx="8" fill="#e9f3fc" stroke="#aac5df"/>
+<text x="42" y="626" fill="#1859a6" font-size="15" font-weight="700" text-anchor="start">Join Ventuno GND to both driver logic grounds and both encoder grounds.</text>
+<text x="42" y="647" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Add level translation on driver inputs if required. Verify default-low enable pull-downs.</text>
+<text x="42" y="668" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Feed driver logic VCC and encoder VCC from their verified supplies.</text>
+<text x="42" y="689" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Wire motor power and leads to the driver screw terminals. Use the LED stage supply for the LED.</text>
+</g></svg>

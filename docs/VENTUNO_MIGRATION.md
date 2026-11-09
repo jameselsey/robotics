@@ -1,15 +1,15 @@
 # VENTUNO migration checkpoint
 
 The Raspberry Pi application has been migrated to containerized ROS 2 and local
-AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is
-complete and awaiting review; physical integration remains pending because the MCU is unwired.**
+AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Physical integration remains pending because the MCU is unwired.**
 For everyday use, start at the [documentation index](README.md).
 
 ## Review and commit state
 
 - Work is on `main`. Phase 4 is committed at `6fc55b9` (`phase 4 migration, firmware added`).
 - The user authorized phase 5 on 2026-10-04. The tree was clean at its start.
-- Phase-5 documentation, CI and integration checks are uncommitted, awaiting review.
+- Phase-5 documentation, CI and integration checks are committed at `ab658c6`.
+- The header/jumper diagrams and manual firmware Make targets were added in the manual workflow follow-up.
 - The user owns commits, tags and pushes; no agent commit, branch, tag or push was made.
 - Physical deployment remains incomplete until [acceptance](ACCEPTANCE.md) is observed.
 
@@ -19,7 +19,7 @@ For everyday use, start at the [documentation index](README.md).
 | 2. ROS packaging | Committed | `4952a49`; five packages build |
 | 3. Compose infrastructure | Committed | `ef9580a`; isolated runtime/build boundaries and pinned dependencies |
 | 4. Local voice and MCU | Committed | `c6e0e1a`, `6fc55b9`; bench voice confirmed, firmware reset check and live Strands fixture pass |
-| 5. Integration, CI and handoff | Software/handoff complete; uncommitted, awaiting review | 99 package results + 21 additional checks pass; physical stages and first hosted CI run pending |
+| 5. Integration, CI and handoff | Software/handoff committed at `ab658c6` | 99 package results + 21 additional checks pass; physical stages and first hosted CI run pending |
 
 ## Agreed architecture and operating rules
 
@@ -135,6 +135,27 @@ firmware/voice status, Pi hostname and map/container paths were corrected. The
 long historical migration narrative was replaced by this checkpoint and a link
 to its phase-4 revision; obsolete Pi environment/vendor/audit pages were removed
 from current docs while their originals remain at the immutable baseline.
+
+## Manual workflow and wiring follow-up — 2026-11-09
+
+The authoritative VENTUNO checkout already contains the ROS adapter and STM32
+sketch. The README now shows the shield/40-pin locator and jumper diagram
+against the firmware pin assignments. The wiring guide records the future
+JST shield scope and the electrical decisions that still depend on the modules.
+
+- `make config` and `make test` passed on the board. The isolated checks reported
+  99 package tests and 21 additional tests with no failures.
+- `make firmware-build` compiled the committed sketch with pinned Zephyr 1.0.0.
+  `make firmware-check` verified source/artifact hashes and resolved the vendor
+  upload recipe. The upload target refused to proceed with the disconnect
+  confirmation unset.
+- After the operator powered the board on, the existing Router answered
+  `robot_state` with protocol 1, boot ID 1147930396, session 0, zero counts,
+  outputs disabled and no fault. This confirms the firmware was present and
+  reachable in this boot. The staged electrical and chassis acceptance still
+  needs the operator's measurements.
+- Documentation links and SVG structure passed. Neither firmware flashing nor
+  robot or inference service changes were needed for these checks.
 
 **Next step:** user review/commit, then the staged physical acceptance checklist.
 Do not mark full migration/deployment physically complete until its results are
