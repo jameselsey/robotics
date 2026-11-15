@@ -28,7 +28,6 @@ x-ros: &ros
     RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
     RCUTILS_COLORIZED_OUTPUT: "1"
     RCUTILS_CONSOLE_OUTPUT_FORMAT: "[{severity}] [{time}] [{name}]: {message}"
-    VOICE_BACKEND: local
     ROS_LAUNCH_ARGS: "${ROS_LAUNCH_ARGS:-}"
     ROUTER_SOCKET: /var/run/arduino-router.sock
     FOXGLOVE_PORT: "${FOXGLOVE_PORT:-8765}"
@@ -91,7 +90,6 @@ x-audio: &audio
     DEV_MODE: "false"
     MODELS_DIR: /mnt/work/models
     ASR_MODELS_DIR: /mnt/work/models/asr
-    TTS_MODELS_DIR: /mnt/work/models/tts
     TRANSLATION_MODELS_DIR: /mnt/work/models/translation
     SOCKET_PATH: /tmp/audio-sockets/audio-analytics.sock
     VAD_LEN_HANGOVER: "70"
@@ -101,9 +99,6 @@ x-audio: &audio
     T2T_TRANSLATION_IN: t2t.translation.in
     T2T_TRANSLATION_OUT: t2t.translation.out
     T2T_MODELS: t2t.models
-    TTS_TEXT_IN: tts.text.in
-    TTS_AUDIO_OUT: tts.audio.out
-    TTS_MODELS: tts.models
     SD_ENABLE_PULSE: "0"
   tmpfs: ["/app/uploads:mode=1777,size=64m", "/usr/share/qcom/conf.d"]
   healthcheck:
@@ -118,12 +113,17 @@ services:
     profiles: [bench]
     depends_on:
       openwakeword: {condition: service_healthy}
+      # Load the local CPU voice before bench warmup or audio capture.
+      tts: {condition: service_healthy}
     environment:
       <<: *ros-env
       ROBOT_MODE: bench
       AUDIO_OUTPUT_NAME: "${AUDIO_OUTPUT_NAME:-UACDemoV1.0}"
       SPEECH_URL: "${BENCH_SPEECH_URL:-http://127.0.0.1:8085}"
-      TTS_URL: "${BENCH_TTS_URL:-http://127.0.0.1:8086}"
+      # Optional URL override for a compatible local TTS service; defaults to project Piper.
+      TTS_URL: "${BENCH_TTS_URL:-http://127.0.0.1:${TTS_PORT:-18086}}"
+      # An explicit URL is checked by preflight because Compose cannot supervise that endpoint.
+      BENCH_TTS_URL: "${BENCH_TTS_URL:-}"
       GENIEX_BASE_URL: "${BENCH_GENIEX_BASE_URL:-http://127.0.0.1:18181/v1}"
 
   ros:
@@ -134,17 +134,6 @@ services:
       speech: {condition: service_healthy}
       tts: {condition: service_healthy}
       geniex: {condition: service_healthy}
-
-  ros-nova:
-    <<: *ros
-    profiles: [nova]
-    environment:
-      <<: *ros-env
-      VOICE_BACKEND: nova
-      AWS_PROFILE: "${AWS_PROFILE:-default}"
-      AWS_REGION: "${AWS_REGION:-us-east-1}"
-    depends_on:
-      openwakeword: {condition: service_healthy}
 
   checks:
     image: robotics-checks:jazzy
@@ -157,7 +146,7 @@ services:
   openwakeword:
     image: rhasspy/wyoming-openwakeword@sha256:b2ddb3d6fe719c88619a2bfcbd96cf74c0f81cef90f6a479eeb7b8aab59e5a13
     platform: linux/arm64
-    profiles: [robot, nova, local-voice, bench]
+    profiles: [robot, local-voice, bench]
     restart: "no"
     logging: *logging
     ports: ["127.0.0.1:${WAKE_PORT:-10400}:10400"]
@@ -181,14 +170,44 @@ services:
       - /usr/share/qcom:/usr/share/qcom:ro
 
   tts:
-    <<: *audio
+    # Project-local image built from a digest-pinned Python base.
+    image: robotics-piper:cpu
+    # Isolated CPU Piper and ONNX Runtime image; shares no accelerator devices.
+    build: {context: ., dockerfile: docker/tts/Dockerfile}
+    # The application wheel lock targets 64-bit ARM Linux.
+    platform: linux/arm64
+    # Available in the operator-controlled voice, full-robot and bench stacks.
+    profiles: [local-voice, robot, bench]
+    # Unprivileged UID/GID used to read the model files on disk.
+    user: "${ROBOT_UID:-1000}:${ROBOT_GID:-1000}"
+    # Stop with the operator's Compose stack.
+    restart: "no"
+    # Keep Python and the model mount immutable at runtime.
+    read_only: true
+    # CPU synthesis needs no Linux capabilities.
+    cap_drop: [ALL]
+    # Preserve least privilege for the server process.
+    security_opt: [no-new-privileges:true]
+    # Bound container log size.
+    logging: *logging
+    # Publish only on loopback; TTS_PORT is the host TCP port.
     ports: ["127.0.0.1:${TTS_PORT:-18086}:8085"]
+    # The ONNX voice and config are provisioned by make setup-tts.
     volumes:
-      - ${TTS_MODELS_DIR:-./runtime/models/tts}:/mnt/work/models/tts:ro
-      - tts-cache:/tmp/audio-cache
-      - ./docker/inference/audio-entrypoint.sh:/robot/audio-entrypoint.sh:ro
-      - /sys/firmware/devicetree/base/model:/run/device-model:ro
-      - /usr/share/qcom:/usr/share/qcom:ro
+      - type: bind
+        source: ${TTS_MODELS_DIR:-./runtime/models/tts}
+        target: /models
+        read_only: true
+        bind: {create_host_path: false}
+    # The server opens its health route only after loading the voice.
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8085/audio-analytics/v1/api/health',timeout=2)"]
+      # Check every two seconds for quick launch readiness.
+      interval: 2s
+      # Allow the HTTP request up to three seconds.
+      timeout: 3s
+      # Allow up to twenty failed checks before marking Piper unhealthy.
+      retries: 20
 
   geniex:
     <<: *accelerator
@@ -223,7 +242,7 @@ services:
       timeout: 3s
       retries: 20
 
-  download-asr: &downloader
+  download-asr:
     image: ghcr.io/arduino/app-bricks/models-downloader:0.11.0@sha256:a152a007bb299ec208a89e4dd67a47fa9eeca4866d5b14371662d2b5a2a0ae4a
     platform: linux/arm64
     profiles: [setup]
@@ -237,17 +256,6 @@ services:
       chipset: qualcomm-qcs8275
       version: "0.57.0"
       model_directory: whisper_small_quantized-voice_ai-w8a16-qualcomm_qcs8275
-
-  download-tts:
-    <<: *downloader
-    volumes: ["${TTS_MODELS_DIR:-./runtime/models/tts}:/models"]
-    environment:
-      model_type: voice_ai
-      model_name: pipertts_en
-      quantization: float
-      chipset: qualcomm-qcs8275
-      version: "0.57.1"
-      model_directory: pipertts_en-voice_ai-float-qualcomm_qcs8275
 
   rviz:
     image: robotics-rviz:jazzy
@@ -268,4 +276,3 @@ services:
 
 volumes:
   asr-cache:
-  tts-cache:

@@ -24,8 +24,8 @@ For everyday use, start at the [documentation index](README.md).
 ## Agreed architecture and operating rules
 
 - All robot ROS nodes run in one ARM64 Jazzy/Noble container. AI services run separately.
-- Local Whisper → Strands/GenieX Qwen3-VL-4B → Piper is the default voice path.
-  Nova Sonic remains selectable; local voice is half-duplex without barge-in.
+- Local Whisper → Strands/GenieX Qwen3-VL-4B → CPU Piper is the voice path.
+  Local voice is half-duplex without barge-in.
 - STM32 owns PWM, encoder counts and LED output through Arduino Router RPC.
   Linux retains command mixing, measured odometry and navigation.
 - Host responsibilities are device/kernel access, Docker, Router and accelerator runtime interfaces.
@@ -68,8 +68,8 @@ Bench warms all three dependent models before ROS and retains ASR for the first
 turn. Full robot currently waits for API health only; cold-start latency there
 remains an acceptance item. `local_tools_enabled` stays false until physical
 acceptance; every enabled local session also needs a real capability probe.
-The accelerated Piper catalog exposes only its neutral default English voice;
-the requested British female voice remains unimplemented.
+The British English Piper model from the Pi baseline runs on the CPU. The
+operator confirmed that it pronounces contractions correctly in a bench trial.
 
 Phase-4 logs under `/tmp/robotics-phase4-*` are disposable evidence, not prerequisites.
 Historical fixture ASR/LLM/TTS and harmless tool probes used existing prototype
@@ -87,9 +87,9 @@ were removed from current docs; their originals remain at the baseline.
 
 The user performs the ordered [physical checklist](ACCEPTANCE.md): USB/Foxglove,
 electrical/LED/hand-turned encoders, wheels-raised motors/watchdogs, power cycle,
-calibration/manual driving, mapping/localization/Nav2, then voice tools and optional Nova.
+calibration/manual driving, mapping/localization/Nav2, then voice tools.
 Record date, observer, measurements and failures there. Pending items also include
-fresh-board accelerator provisioning, local camera Q&A and cloud SSO behavior.
+fresh-board accelerator provisioning and live camera Q&A.
 Do not equate hosted/local tests with physical acceptance.
 
 ## Pi baseline and historical record
@@ -160,3 +160,24 @@ JST shield scope and the electrical decisions that still depend on the modules.
 **Next step:** user review/commit, then the staged physical acceptance checklist.
 Do not mark full migration/deployment physically complete until its results are
 observed and recorded. Suggested commit: `Add VENTUNO integration checks, CI and reader guides`.
+
+## Local voice follow-up — 2026-11-15
+
+The operator kept STM32 and chassis acceptance parked and reviewed the CPU Piper
+preview on the USB speaker. The British English voice handled contractions
+during the spoken trial. The local API fixture reproduced the previous short-word
+pronunciation fault and verified the CPU voice with a transcript round trip.
+
+The local-model update is on `main` awaiting review and commit. The camera fixture
+sent one real Brio JPEG directly to the board's GenieX endpoint. A separate
+streamed Strands request called a harmless fixture tool and returned its result.
+The operator confirmed spoken camera questions work after making the Brio part
+of `make launch-bench`. Robot-tool and physical chassis acceptance remain pending.
+
+The integrated ARM64 ROS and CPU Piper images built. Compose modes, camera
+preflight, 58 senses tests, 21 deployment/native firmware fixtures, and source
+lint passed. The combined suite initially hit two test-stub import failures;
+the corrected tests passed against the built image with the final tests mounted
+read-only. The board ran out of space during the build, then recovered 1.9 GiB
+of available storage after cleanup. A final combined build and test run is
+still pending. The operator confirmed bench voice and camera responses.

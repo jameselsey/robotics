@@ -5,7 +5,7 @@ export DOCKER_BUILDKIT ?= 1
 COMPOSE ?= docker compose
 BASE = -f docker-compose.yml
 HARDWARE = $(BASE) -f compose.hardware.yaml
-NOVA = $(HARDWARE) -f compose.nova.yaml
+BENCH_CAMERA = $(BASE) -f compose.bench.yaml -f compose.bench-camera.yaml
 ROS_SERVICE ?= ros
 ROS_EXEC = $(COMPOSE) $(BASE) exec $(ROS_SERVICE) /opt/robot/bin/entrypoint.sh
 ARGS ?=
@@ -16,18 +16,19 @@ MAP_SAVE_TIMEOUT ?= 10.0
 ROOMS_CONFIG ?= /config/senses/rooms.yaml
 
 .PHONY: help prepare preflight config build build-docker test lint lint-code \
-	setup-models inference launch launch-navigation launch-localized launch-nova launch-bench \
+	setup-models setup-tts inference launch launch-navigation launch-localized launch-bench launch-bench-camera launch-bench-audio \
 	status logs health shell save-map publish-room-markers navigation-log calibrate-angular \
 	build-rviz rviz firmware-build firmware-check firmware-upload
 
 help:
 	@echo "prepare/config/build/test: hardware-independent setup and checks"
-	@echo "setup-models: download ASR/TTS into project runtime folders (internet required)"
+	@echo "setup-models / setup-tts: download verified ASR and CPU Piper voice / only Piper"
 	@echo "inference: local services in foreground; Ctrl-C stops this stack"
 	@echo "firmware-build / firmware-check: compile STM32 firmware / verify the upload recipe"
 	@echo "firmware-upload DISCONNECTED_HARDWARE=1: explicitly flash with headers and motor power disconnected"
-	@echo "launch[-navigation|-localized|-nova]: foreground robot (requires provisioned MCU)"
-	@echo "launch-bench: voice/Foxglove without drive or sensor nodes; reuses existing local inference"
+	@echo "launch[-navigation|-localized]: foreground robot (requires provisioned MCU)"
+	@echo "launch-bench: voice, read-only camera Q&A and Foxglove without robot I/O"
+	@echo "launch-bench-audio: bench voice and Foxglove without a camera"
 	@echo "status/logs/health/shell: diagnostics; rviz: optional Linux GUI tool"
 
 prepare:
@@ -39,11 +40,13 @@ preflight:
 config:
 	$(COMPOSE) $(BASE) --profile '*' config --quiet
 	$(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench config --quiet
-	$(COMPOSE) $(NOVA) --profile '*' config --quiet
+	$(COMPOSE) $(BENCH_CAMERA) --profile bench config --quiet
+	$(COMPOSE) $(HARDWARE) --profile '*' config --quiet
 
 build: preflight config
 	$(COMPOSE) $(BASE) build $(ROS_BUILD_ARGS) ros
 	$(COMPOSE) $(BASE) build $(ROS_BUILD_ARGS) checks
+	$(COMPOSE) $(BASE) --profile local-voice build tts
 
 build-docker: build
 
@@ -66,7 +69,7 @@ lint:
 # Internal test-image target; requires no host Python/ROS environment.
 RUFF ?= ruff
 LINT_FILES = src/senses/senses/voice_agent.py src/senses/senses/voice_config.py \
-	src/senses/senses/nova_backend.py src/senses/senses/conversation_session.py \
+	src/senses/senses/voice_prompt.py src/senses/senses/activity_tracker.py src/senses/senses/conversation_session.py \
 	src/senses/senses/audio_devices.py src/senses/test/test_voice_config.py \
 	src/senses/test/test_conversation_session.py src/senses/launch \
 	src/bringup/launch/all.launch.py src/bringup/launch/localization.launch.py \
@@ -75,22 +78,30 @@ LINT_FILES = src/senses/senses/voice_agent.py src/senses/senses/voice_config.py 
 	src/drive_controller/drive_controller/drive_controller_node.py src/drive_controller/test/test_mcu_backend.py \
 	src/senses/senses/local_backend.py src/senses/senses/local_audio.py \
 	src/senses/senses/geniex_model.py \
-	src/senses/senses/audio_feedback.py src/senses/senses/vision_tools.py src/senses/test/test_local_backend.py firmware/test tools test docker/ros/robot-start.py docker/ros/warm-models.py
+	src/senses/senses/audio_feedback.py src/senses/senses/vision_tools.py src/senses/test/test_local_backend.py firmware/test tools test docker/ros/robot-start.py docker/ros/warm-models.py docker/tts/server.py
 lint-code:
 	$(RUFF) check $(LINT_FILES)
 	$(RUFF) format --check $(LINT_FILES)
 
-setup-models: prepare
+setup-models: setup-tts
 	$(COMPOSE) $(BASE) run --rm --no-deps download-asr
-	$(COMPOSE) $(BASE) run --rm --no-deps download-tts
+
+setup-tts: prepare
+	python3 tools/setup-piper.py
 
 inference:
 	python3 tools/preflight.py --mode local
 	$(COMPOSE) $(BASE) --profile local-voice up
 
-launch-bench: prepare
+launch-bench-audio: prepare
 	python3 tools/preflight.py --mode bench
 	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
+
+launch-bench-camera: launch-bench
+
+launch-bench: prepare
+	python3 tools/preflight.py --mode bench-camera
+	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BENCH_CAMERA) --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
 
 launch:
 	python3 tools/preflight.py --mode robot
@@ -102,10 +113,6 @@ launch-navigation:
 launch-localized:
 	@test -f "runtime/maps/$(MAP_NAME).yaml" || (echo "Missing runtime/maps/$(MAP_NAME).yaml" && exit 1)
 	@$(MAKE) launch ARGS="use_saved_map:=true enable_navigation:=true saved_map_file:=/maps/$(MAP_NAME).yaml $(ARGS)"
-
-launch-nova:
-	python3 tools/preflight.py --mode nova
-	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(NOVA) --profile nova up --abort-on-container-exit --exit-code-from ros-nova
 
 status:
 	$(COMPOSE) $(BASE) --profile '*' ps

@@ -16,7 +16,7 @@ import httpx
 import numpy as np
 import websockets
 
-from senses.nova_backend import SYSTEM_PROMPT
+from senses.voice_prompt import SYSTEM_PROMPT
 
 API = "/audio-analytics/v1/api"
 
@@ -268,7 +268,7 @@ async def verify_structured_tools(settings):
         raise RuntimeError("GenieX structured-tool probe failed; robot tools remain unavailable")
 
 
-def create_local_agent(settings, tools):
+def create_local_agent(settings, tools, logger=None):
     from strands import Agent
 
     from senses.geniex_model import create_model
@@ -278,6 +278,7 @@ def create_local_agent(settings, tools):
     return Agent(
         model=create_model(
             tool_prompt_mode=settings.local_tool_prompt_mode,
+            logger=logger,
             client_args={
                 "base_url": settings.geniex_base_url,
                 "api_key": "local-no-auth",
@@ -287,22 +288,26 @@ def create_local_agent(settings, tools):
             model_id=settings.geniex_model,
             params={"max_tokens": settings.max_tokens, "temperature": 0.3},
         ),
-        tools=tools,
-        system_prompt=SYSTEM_PROMPT
-        + (
-            " Robot tools are unavailable in this session. Say so for movement, camera, map or navigation requests; never claim a physical action occurred."
-            if not settings.local_tools_enabled
-            else ""
+        tools=tools if settings.local_tools_enabled else [],
+        system_prompt=(
+            SYSTEM_PROMPT
+            if settings.local_tools_enabled
+            else "You are R2, a voice assistant. Answer directly in brief, spoken-friendly sentences. "
+            "Robot tools are unavailable. For movement, camera, map or navigation requests, "
+            "say you cannot do that in this session and never claim a physical action occurred."
         ),
         callback_handler=None,
     )
 
 
 async def local_session(node, stop_event, tools):
+    import pyaudio
+
+    from senses.activity_tracker import ActivityTracker
     from senses.audio_feedback import play_sound_with_led
     from senses.conversation_session import run_session
     from senses.local_audio import LocalAudio
-    from senses.nova_audio import ActivityTracker
+    from senses.vision_tools import is_camera_question
 
     settings = node.config
     activity = ActivityTracker()
@@ -338,12 +343,13 @@ async def local_session(node, stop_event, tools):
         node.get_logger().info("Local voice: listening for your question...")
 
     async def speak(text, http):
-        node.get_logger().info("Local voice: synthesizing and playing reply...")
+        spoken_text = text.replace("’", "'").replace("‘", "'")
+        node.get_logger().info(f"Local voice: synthesizing and playing reply: {spoken_text!r}")
         async with http.stream(
             "POST",
             settings.tts_url.rstrip("/") + API + "/tts/synthesize",
             json=dict(
-                text=text,
+                text=spoken_text,
                 model="piper-tts-en",
                 voice="default",
                 language="en",
@@ -361,10 +367,17 @@ async def local_session(node, stop_event, tools):
             await audio.play(pcm_source(), rate=22050, max_bytes=22050 * 2 * 30)
         activity.mark()
 
+    spoken_stop = False
+
+    async def camera_events(text):
+        node.get_logger().info("Local voice: inspecting camera with GenieX...")
+        yield {"data": await node._vision.inspect_camera_view(text)}
+
     async def run():
+        nonlocal spoken_stop
         if settings.local_tools_enabled:
             await verify_structured_tools(settings)
-        agent = create_local_agent(settings, tools)
+        agent = create_local_agent(settings, tools, node.get_logger())
         node.get_logger().info("Local voice: opening ASR session...")
         async with (
             LocalASR(
@@ -393,20 +406,35 @@ async def local_session(node, stop_event, tools):
                     "that's all",
                 }:
                     node._publish_transcript({"role": "user", "text": text, "is_final": True})
+                    spoken_stop = True
                     stop_event.set()
                     return
                 node._publish_transcript({"role": "user", "text": text, "is_final": True})
                 node.get_logger().info(f"Local ASR transcript: {text}")
                 node.get_logger().info("Local voice: generating reply...")
-                # Microphone capture is closed by listen() before any playback.
-                await asyncio.wait_for(
-                    stream_sentences(
-                        agent.stream_async(text),
-                        lambda phrase: speak(phrase, http),
-                        publish_reply,
-                    ),
-                    90,
+                events = (
+                    camera_events(text)
+                    if node._vision.enabled and is_camera_question(text)
+                    else agent.stream_async(text)
                 )
+                # Microphone capture is closed by listen() before any playback.
+                try:
+                    reply = await asyncio.wait_for(
+                        stream_sentences(
+                            events,
+                            lambda phrase: speak(phrase, http),
+                            publish_reply,
+                        ),
+                        90,
+                    )
+                except OSError as exc:
+                    if exc.errno != pyaudio.paDeviceUnavailable:
+                        raise
+                    node.get_logger().warn("Local voice: speaker unavailable; reply skipped")
+                    activity.mark()
+                    continue
+                if not reply.strip():
+                    node.get_logger().warn("Local voice: no reply text to send to Piper")
                 # Bound history across lengthy conversations; tools remain attached.
                 if len(agent.messages) > 24:
                     agent.messages.clear()
@@ -415,6 +443,20 @@ async def local_session(node, stop_event, tools):
         while not stop_event.is_set():
             await asyncio.sleep(max(1, settings.session_heartbeat_seconds))
             node.get_logger().debug(f"Local voice idle={activity.idle_seconds():.1f}s")
+
+    async def play_stop_cue(run_task):
+        if not spoken_stop:
+            # A controller stop can arrive with the microphone or speaker still open.
+            await asyncio.gather(run_task, return_exceptions=True)
+        await asyncio.to_thread(
+            play_sound_with_led,
+            node,
+            node.led,
+            node.stop_sound_path,
+            "stop",
+            node.pa,
+            node.output_device,
+        )
 
     return await run_session(
         run(),
@@ -425,4 +467,5 @@ async def local_session(node, stop_event, tools):
         heartbeat=heartbeat(),
         logger=node.get_logger(),
         poll_interval=0.05,
+        on_stop_requested=play_stop_cue,
     )

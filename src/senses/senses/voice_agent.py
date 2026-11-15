@@ -1,4 +1,4 @@
-"""ROS2 voice agent node backed by Strands and Amazon Nova Sonic."""
+"""ROS 2 voice agent node backed by local speech services and Strands."""
 
 import asyncio
 import json
@@ -15,37 +15,22 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from std_msgs.msg import String
 from strands import tool
-from strands.experimental.bidi.types.events import BidiTextInputEvent
-from strands_tools import calculator, current_time
+from strands_tools import current_time
 
 from senses.audio_devices import select_audio_device
-from senses.audio_feedback import LedController, play_sound_with_led
-from senses.conversation_session import run_agent_io, run_session
+from senses.audio_feedback import LedController
 from senses.local_backend import close_unused_warm_session, local_session
 from senses.movement_tools import MovementController
-from senses.nova_audio import (
-    ActivityTracker,
-    DirectAudioInput,
-    FarEndReferenceBuffer,
-    LedAudioOutput,
-    PlaybackState,
-)
-from senses.nova_backend import create_nova_agent
 from senses.semantic_map_tools import SemanticMapController
 from senses.vision_tools import VisionController
 from senses.voice_config import declare_voice_config
 from senses.wyoming_protocol import wyoming_recv_event, wyoming_send_event
 
-try:
-    from pywebrtc_audio import AudioProcessor
-except Exception:  # pragma: no cover - lets the node run without AEC installed
-    AudioProcessor = None
-
 
 class VoiceAgent(Node):
     def __init__(self):
         super().__init__("voice_agent")
-        self.get_logger().info("Voice agent node starting (wake word + selected voice backend).")
+        self.get_logger().info("Voice agent node starting (wake word + local speech).")
 
         self.state_pub = self.create_publisher(String, "voice_state", 10)
         self.transcript_pub = self.create_publisher(String, "voice_transcript", 10)
@@ -74,14 +59,9 @@ class VoiceAgent(Node):
         self._vision = VisionController(
             self,
             topic=self.config.vision_topic,
-            model_id=self.config.vision_model_id,
-            aws_profile=self.config.aws_profile,
-            aws_region=self.config.aws_region,
             enabled=self.config.vision_enabled,
             frame_timeout_seconds=self.config.vision_frame_timeout_seconds,
-            local_base_url=self.config.geniex_base_url
-            if self.config.voice_backend == "local"
-            else "",
+            local_base_url=self.config.geniex_base_url,
             local_model=self.config.geniex_model,
         )
 
@@ -89,8 +69,6 @@ class VoiceAgent(Node):
             logging.getLogger("strands").setLevel(
                 getattr(logging, self.config.strands_log_level, logging.DEBUG)
             )
-            logging.getLogger("aws_sdk_bedrock_runtime").setLevel(logging.DEBUG)
-            logging.getLogger("smithy").setLevel(logging.DEBUG)
         except Exception:
             pass
 
@@ -250,20 +228,10 @@ class VoiceAgent(Node):
                 if not detected:
                     continue
 
-                # Close the wake-word mic stream before Nova opens its own low-latency stream.
+                # Close the wake-word mic stream before opening the transcription stream.
                 self.get_logger().info(f"Wake word detected (model={detected_name})")
                 self._publish_state("wake_detected")
-                if self.config.voice_backend != "local":
-                    play_sound_with_led(
-                        self, self.led, self.sound_path, "wake", self.pa, self.output_device
-                    )
-                    time.sleep(self.config.wake_ack_delay)
-
-                conversation_reason = asyncio.run(self._run_conversation())
-                if conversation_reason == "stop requested":
-                    play_sound_with_led(
-                        self, self.led, self.stop_sound_path, "stop", self.pa, self.output_device
-                    )
+                asyncio.run(self._run_conversation())
                 self.led.off()
                 self._publish_state("idle")
 
@@ -292,25 +260,6 @@ class VoiceAgent(Node):
 
         return go_to_sleep
 
-    async def _session_heartbeat(
-        self,
-        activity: ActivityTracker,
-        stop_event: threading.Event,
-        audio_input: DirectAudioInput,
-        audio_output: LedAudioOutput,
-    ) -> str:
-        while not stop_event.is_set():
-            await asyncio.sleep(max(1.0, self.config.session_heartbeat_seconds))
-            self.get_logger().debug(
-                f"Nova heartbeat idle={activity.idle_seconds():.1f}s, "
-                f"input_chunks={audio_input.chunk_count}, active_input={audio_input.active_chunk_count}, "
-                f"gated_input={audio_input.gated_chunk_count}, output_muted={audio_input.output_muted_chunk_count}, "
-                f"aec={audio_input.aec_processed_chunk_count}, speech_prob={audio_input.speech_probability:.2f}, "
-                f"last_amp={audio_input.last_amp:.1f}, output_chunks={audio_output.output_chunk_count}, "
-                f"playback_callbacks={audio_output.playback_callback_count}"
-            )
-        return "heartbeat stopped"
-
     def _publish_transcript(self, transcript):
         message = String()
         message.data = json.dumps(transcript, sort_keys=True)
@@ -323,20 +272,19 @@ class VoiceAgent(Node):
         with self._conversation_lock:
             self._conversation_stop_event = stop_event
         try:
-            if self.config.voice_backend == "local":
-                tools = [calculator, current_time, self._make_sleep_tool(stop_event)]
-                if self.config.local_tools_enabled:
-                    tools += (
-                        self._movement.make_tools()
-                        + self._semantic_map.make_tools()
-                        + self._vision.make_tools()
-                    )
-                else:
-                    self.get_logger().warn(
-                        "Local robot tools disabled until structured-tool validation passes"
-                    )
-                return await local_session(self, stop_event, tools)
-            return await self._run_nova_session(stop_event)
+            tools = []
+            if self.config.local_tools_enabled:
+                tools = (
+                    [current_time, self._make_sleep_tool(stop_event)]
+                    + self._movement.make_tools()
+                    + self._semantic_map.make_tools()
+                    + self._vision.make_tools()
+                )
+            else:
+                self.get_logger().warn(
+                    "Local robot tools disabled until structured-tool validation passes"
+                )
+            return await local_session(self, stop_event, tools)
         finally:
             self._movement.cancel_session()
             stop_event.set()
@@ -344,101 +292,6 @@ class VoiceAgent(Node):
                 if self._conversation_stop_event is stop_event:
                     self._conversation_stop_event = None
             self._publish_state("sleeping")
-
-    async def _run_nova_session(self, stop_event):
-        activity = ActivityTracker()
-        playback_state = PlaybackState()
-        far_end_buffer = FarEndReferenceBuffer()
-        audio_processor = None
-        if self.config.audio_processing_enabled:
-            if AudioProcessor is None:
-                self.get_logger().warn(
-                    "pywebrtc-audio is not installed; AEC/noise suppression disabled."
-                )
-            else:
-                # pywebrtc-audio wraps WebRTC AEC/NS/AGC. It expects 10 ms mono PCM frames at 16 kHz.
-                audio_processor = AudioProcessor(
-                    sample_rate=16000,
-                    num_channels=1,
-                    echo_cancellation=True,
-                    noise_suppression=True,
-                    auto_gain_control=True,
-                    stream_delay_ms=self.config.audio_processing_stream_delay_ms,
-                )
-                self.get_logger().info(
-                    f"WebRTC audio processing enabled: AEC+NS+AGC, "
-                    f"stream_delay_ms={self.config.audio_processing_stream_delay_ms}"
-                )
-
-        tools = (
-            [calculator, current_time]
-            + self._movement.make_tools()
-            + self._semantic_map.make_tools()
-            + self._vision.make_tools()
-            + [self._make_sleep_tool(stop_event)]
-        )
-        agent = create_nova_agent(self.config, tools)
-
-        audio_input = DirectAudioInput(
-            node=self,
-            activity=activity,
-            input_device_index=self.input_device,
-            frames_per_buffer=self.config.input_frames_per_buffer,
-            threshold=self.config.audio_activity_threshold,
-            silence_gate_threshold=self.config.audio_silence_gate_threshold,
-            silence_gate_enabled=self.config.audio_silence_gate_enabled,
-            speech_gate_threshold=self.config.audio_speech_gate_threshold,
-            playback_state=playback_state,
-            mute_during_output_seconds=self.config.mute_input_during_output_seconds,
-            audio_processor=audio_processor,
-            far_end_buffer=far_end_buffer,
-        )
-        audio_output = LedAudioOutput(
-            led=self.led,
-            activity=activity,
-            node=self,
-            playback_state=playback_state,
-            far_end_buffer=far_end_buffer,
-            audio_processor=audio_processor,
-            output_device_index=self.output_device,
-            output_frames_per_buffer=self.config.output_frames_per_buffer,
-            prebuffer_chunks=self.config.output_prebuffer_chunks,
-        )
-
-        self.get_logger().info(
-            f"Starting Nova Sonic session model={self.config.nova_model_id}, region={self.config.aws_region}, "
-            f"profile={self.config.aws_profile}, endpointing={self.config.endpointing_sensitivity}, "
-            f"output_rate={self.config.nova_output_rate}, silence_gate={self.config.audio_silence_gate_enabled}, "
-            f"gate_threshold={self.config.audio_silence_gate_threshold}, audio_processing={self.config.audio_processing_enabled}"
-        )
-
-        probe = None
-        if self.config.debug_text_probe:
-
-            async def send_text_probe():
-                await asyncio.sleep(2.0)
-                self.get_logger().info(
-                    f"Sending Nova debug text probe: {self.config.debug_text_probe}"
-                )
-                await agent.send(BidiTextInputEvent(text=self.config.debug_text_probe, role="user"))
-
-            probe = send_text_probe()
-        return await run_session(
-            run_agent_io(
-                agent,
-                [audio_input],
-                [audio_output],
-                logger=self.get_logger(),
-                publish_transcript=self._publish_transcript,
-            ),
-            stop_event=stop_event,
-            activity=activity,
-            idle_timeout_seconds=self.config.idle_timeout_seconds,
-            max_session_seconds=self.config.max_session_seconds,
-            heartbeat=self._session_heartbeat(activity, stop_event, audio_input, audio_output),
-            probe=probe,
-            logger=self.get_logger(),
-        )
 
 
 def main(args=None):

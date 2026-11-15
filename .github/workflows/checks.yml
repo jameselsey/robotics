@@ -30,7 +30,7 @@ jobs:
       - name: Check documentation links
         # Standard-library checker; requires no host application dependencies.
         run: python3 tools/check-docs.py
-      # Resolve base, hardware/Nova and bench Compose configurations.
+      # Resolve base, hardware and bench Compose configurations.
       - name: Validate Compose profiles
         # Parses configuration without launching services.
         run: make config

@@ -8,22 +8,22 @@ acceptance are still pending; use bench voice until [acceptance](ACCEPTANCE.md) 
 
 | Command | Runs |
 | --- | --- |
-| `make launch-bench` | Voice, robot description and Foxglove; existing inference; no drive, Router or sensors |
+| `make launch-bench-audio` | Local voice, robot description and Foxglove without camera or drive IO |
+| `make launch-bench` | Bench voice with the selected USB camera and read-only visual questions |
 | `make launch` | Local voice, MCU drive, camera/LiDAR, controller and SLAM mapping |
 | `make launch-navigation` | Mapping mode plus Nav2 |
 | `make launch-localized MAP_NAME=house` | Saved map, AMCL and Nav2; no online SLAM |
-| `make launch-nova` | Full robot with cloud Nova voice instead of local voice |
 
-Full local robot launch starts its inference dependencies. It uses ports
-18085/18086/28181, whereas bench defaults to the existing prototype at
-8085/8086/18181. Before switching, stop the prototype from its owning terminal.
+Full robot launch starts its inference dependencies. It uses ports
+18085/18086/28181. Bench uses the same CPU Piper endpoint at 18086 and defaults
+to the existing Whisper and GenieX endpoints at 8085 and 18181. Before switching, stop the prototype from its owning terminal.
 Preflight rejects another stack using FastRPC. `make inference` is an optional
 foreground inference-only workflow; it starts no ROS nodes.
 
 Ctrl-C stops services belonging to the selected Compose invocation. Bench leaves
-its external inference services running. The shared lock rejects simultaneous
+its external Whisper and GenieX services running. The shared lock rejects simultaneous
 robot/bench launches; all services have `restart: no`. Avoid `--profile '*' up`,
-which selects multiple backends and setup/tool services.
+which also selects setup and diagnostic services.
 
 ## Connect Foxglove
 
@@ -59,7 +59,7 @@ make shell
 ```
 
 `health` and `shell` reuse the running ROS container. Select
-`ROS_SERVICE=ros-bench` or `ROS_SERVICE=ros-nova` for those modes. Inside the shell,
+`ROS_SERVICE=ros-bench` for the bench mode. Inside the shell,
 use read-only commands such as `ros2 topic list`, `ros2 node list` and
 `ros2 topic echo /wheel_diagnostics --once`.
 
@@ -95,8 +95,6 @@ make launch ARGS='enable_mapping:=false enable_navigation:=false'
 ```
 
 Bench rejects `ARGS` overrides to preserve its isolation. Use `.env` for bench audio.
-Keep credentials in AWS credential providers. Nova mounts `AWS_DIR` read-only;
-refresh SSO outside the container first. SSO refresh within that mount is unverified.
 
 ## Maps, calibration and backups
 
@@ -106,4 +104,4 @@ refresh SSO outside the container first. SSO refresh within that mount is unveri
 it does not drive or rewrite YAML. Recheck Pi calibration after rewiring.
 
 Back up `runtime/maps/` and `runtime/state/`, plus your private `.env` separately.
-Models are downloadable/cache data; credentials must remain outside repository backups.
+Models are downloadable/cache data.

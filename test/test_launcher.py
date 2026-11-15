@@ -15,18 +15,16 @@ def launcher():
     return result
 
 
-def test_launch_arguments_preserve_mapping_and_selected_backend():
+def test_launch_arguments_preserve_mapping_and_audio_override():
     result = launcher().launch_arguments(
         {
-            "VOICE_BACKEND": "nova",
             "AUDIO_INPUT_NAME": "USB Microphone",
             "ROS_LAUNCH_ARGS": "use_saved_map:=true enable_navigation:=true",
         }
     )
-    assert "voice_backend:=nova" in result
     assert "audio_device_name:=USB Microphone" in result
     assert "use_saved_map:=true" in result
-    for value in ("--show-args", "voice_backend:=local", "drive_params_file:=/bad"):
+    for value in ("--show-args", "voice_params_file:=/bad", "drive_params_file:=/bad"):
         with pytest.raises(ValueError):
             launcher().launch_arguments({"ROS_LAUNCH_ARGS": value})
 
@@ -43,6 +41,8 @@ def test_bench_forces_simulation_and_disables_robot_peripherals():
         "vision_enabled:=false",
     ):
         assert argument in result
+    camera = launcher().launch_arguments({"ROBOT_MODE": "bench", "BENCH_CAMERA_ENABLED": "true"})
+    assert {"enable_camera:=true", "vision_enabled:=true", "enable_robot_io:=false"} <= set(camera)
     with pytest.raises(ValueError):
         launcher().launch_arguments(
             {"ROBOT_MODE": "bench", "ROS_LAUNCH_ARGS": "hardware_backend:=mcu"}

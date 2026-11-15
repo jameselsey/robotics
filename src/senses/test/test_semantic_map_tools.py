@@ -43,6 +43,9 @@ rclpy_action = types.ModuleType("rclpy.action")
 rclpy_action.ActionClient = object
 rclpy_duration = types.ModuleType("rclpy.duration")
 rclpy_duration.Duration = object
+rclpy_qos = types.ModuleType("rclpy.qos")
+rclpy_qos.QoSProfile = types.SimpleNamespace
+rclpy_qos.ReliabilityPolicy = types.SimpleNamespace(BEST_EFFORT=2)
 
 strands = types.ModuleType("strands")
 strands.tool = lambda function: function
@@ -63,6 +66,7 @@ sys.modules.setdefault("std_msgs.msg", std_msgs_msg)
 sys.modules.setdefault("rclpy", rclpy)
 sys.modules.setdefault("rclpy.action", rclpy_action)
 sys.modules.setdefault("rclpy.duration", rclpy_duration)
+sys.modules.setdefault("rclpy.qos", rclpy_qos)
 sys.modules.setdefault("strands", strands)
 sys.modules.setdefault("tf2_ros", tf2_ros)
 

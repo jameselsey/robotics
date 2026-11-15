@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 from senses.audio_devices import select_audio_device
-from senses.nova_backend import provider_config
 from senses.voice_config import declare_voice_config, parameter_defaults
 
 
@@ -20,27 +19,18 @@ class Parameters:
 
 
 def test_environment_defaults_and_ros_overrides(monkeypatch):
-    monkeypatch.setenv("AWS_REGION", "eu-west-2")
+    monkeypatch.setenv("GENIEX_MODEL", "fixture")
     monkeypatch.setenv("ROS_HOME", "/state")
-    settings = declare_voice_config(
-        Parameters(
-            aws_region="us-east-1",
-            vision_enabled="false",
-            audio_processing_stream_delay_ms=-1,
-            output_frames_per_buffer=320,
-            endpointing_sensitivity="low",
-            debug_text_probe=" test ",
-        )
-    )
-    assert parameter_defaults()["aws_region"] == "eu-west-2"
-    assert settings.aws_region == "us-east-1"
+    settings = declare_voice_config(Parameters(geniex_model="selected", vision_enabled="false"))
+    assert parameter_defaults()["geniex_model"] == "fixture"
+    assert settings.geniex_model == "selected"
     assert settings.navigation_log_path == "/state/robopi/navigation_events.jsonl"
     assert settings.vision_enabled is False
-    assert settings.audio_processing_stream_delay_ms == 20
-    assert settings.debug_text_probe == "test"
-    assert provider_config(settings)["turn_detection"] == {"endpointingSensitivity": "LOW"}
-    settings.nova_model_id = "amazon.nova-sonic-v1:0"
-    assert "turn_detection" not in provider_config(settings)
+
+
+def test_disabled_robot_io_overrides_tool_enable():
+    settings = declare_voice_config(Parameters(local_tools_enabled=True, enable_robot_io=False))
+    assert settings.local_tools_enabled is False
 
 
 @pytest.mark.parametrize("direction,expected", [("input", 1), ("output", 0)])

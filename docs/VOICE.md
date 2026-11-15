@@ -7,18 +7,22 @@ before speaking again. Say **“go to sleep”** to finish the conversation.
 
 ## Try it on the bench
 
-The current bench uses a Brio microphone and generic USB speaker. Existing
-Whisper, Piper and GenieX prototype containers must already be running.
+The current bench uses a Brio microphone and generic USB speaker. The existing bench Whisper and GenieX endpoints must be running. Compose starts
+the CPU Piper service for bench voice. Run `make setup-tts` once before the
+first launch to install the voice and its configuration.
 
 ```bash
+make setup-tts
 make build
 make launch-bench
 ```
 
-Defaults are ASR `http://127.0.0.1:8085`, TTS `http://127.0.0.1:8086` and
-GenieX `http://127.0.0.1:18181/v1`. Override the `BENCH_*` URLs in `.env` to reuse
-different existing endpoints. Bench starts only ROS and openWakeWord; it mounts
-sound devices but no MCU socket, camera, LiDAR or controller.
+The default endpoints are Whisper `http://127.0.0.1:8085`, CPU Piper
+`http://127.0.0.1:18086`, and GenieX `http://127.0.0.1:18181/v1`. The
+`BENCH_*` URLs in `.env` let you select existing endpoints. Remove an old `BENCH_TTS_URL` override to use the
+managed CPU voice. Bench mounts sound
+devices and leaves MCU, LiDAR and controller IO disabled. The regular bench starts the camera for read-only [visual questions](CAMERA.md). Use
+`make launch-bench-audio` for a bench without a camera.
 
 Set `AUDIO_INPUT_NAME` and `AUDIO_OUTPUT_NAME` to matching device-name substrings.
 The bench output defaults to `UACDemoV1.0`. This USB speaker accepts 48 kHz;
@@ -32,7 +36,7 @@ make replies and sound effects audible on the attached speaker.
 | Wake word | openWakeWord, custom `computer` model | Local service |
 | Speech to text | Quantized Whisper Small | Local accelerator service |
 | Conversation and tool selection | Strands with GenieX Qwen3-VL-4B | Agent in ROS; model local on NPU |
-| Text to speech | Accelerated English Piper | Local accelerator service |
+| Text to speech | Piper, British English female voice | Local CPU service |
 | Playback | Selected USB speaker | ROS audio client |
 
 A healthy API can still have a cold model. **Bench warms ASR, LLM and TTS before
@@ -41,9 +45,10 @@ This avoids unloading recognition between warmup and the first question. Failure
 blocks startup. Full-robot local launch currently waits for API health; its first
 conversation can still incur model loading. Do not assume health means warmup.
 
-The installed accelerated Piper catalog only provides its neutral English
-`default` voice. A British female voice requires a different supported voice
-model or TTS implementation; that preference has not been implemented.
+Piper uses the British English voice from the Pi baseline. The voice agent
+normalizes curly apostrophes for synthesis and preserves contractions.
+`Local assistant reply:` shows the original text.
+`Local voice: synthesizing and playing reply:` shows the exact Piper input.
 
 ## Strands and robot tools
 
@@ -60,7 +65,8 @@ server that formats tool schemas itself. Both are startup-only settings.
 
 The harmless API/Strands round-trip fixture passes. This proves structured tool
 transport, not the safety or reliability of real motor/navigation execution.
-Local camera inspection also depends on the tool gate; see [camera](CAMERA.md).
+Explicit questions about the camera can run through the separately enabled
+read-only camera path. See [camera](CAMERA.md).
 
 ## Debug a slow or silent turn
 
@@ -75,7 +81,4 @@ Follow logs using [operation](OPERATION.md#logs-and-diagnostics), and compare ti
 | Tool gate fails | Actual API tool-call support and configured prompt mode |
 
 User testing confirmed audible replies and improved acknowledgement timing.
-Physical camera/navigation and cloud Nova acceptance are still pending.
-For Nova use `make launch-nova` after full hardware acceptance; credentials are
-mounted only into that backend. Nova's existing audio processing differs from the
-half-duplex local path.
+Physical camera and navigation acceptance is tracked in [acceptance](ACCEPTANCE.md).

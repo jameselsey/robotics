@@ -49,14 +49,17 @@ For this repository's standalone inference stack:
 make setup-models
 ```
 
-This explicitly downloads pinned Whisper/Piper artifacts. Alternatively, set
-`ASR_MODELS_DIR` and `TTS_MODELS_DIR` in `.env` to existing complete model folders.
+This prepares the pinned Whisper and British English Piper voice artifacts.
+Use `ASR_MODELS_DIR` and `TTS_MODELS_DIR` in `.env` to select complete model folders.
+Run `make setup-tts` to install only the hash-verified Piper voice pair. The
+[voice source and model card](https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/en/en_GB/southern_english_female/low)
+come from Piper Voices v1.0.0.
 GenieX uses `GENIEX_RUNTIME_DIR` and `GENIEX_CACHE_DIR`; its cache must contain the
 configured Qwen3-VL-4B model. Runtime binary validation is recorded in
 [docker/inference/geniex.sha256](../docker/inference/geniex.sha256).
 
-Bench mode can reuse the currently running prototype services without copying
-models or switching inference stacks. Follow [the voice guide](VOICE.md).
+Bench mode can reuse the currently running Whisper and GenieX prototype services
+without switching accelerator stacks. Its Piper service uses the CPU. Follow [the voice guide](VOICE.md).
 Do not run two FastRPC inference stacks against the same accelerator.
 
 ## Connect hardware and launch

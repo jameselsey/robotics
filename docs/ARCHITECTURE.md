@@ -36,32 +36,18 @@ separate from ordinary ROS startup.
 
 ## From a question to an answer
 
-```mermaid
-sequenceDiagram
-    participant U as You
-    participant V as ROS voice node
-    participant W as Whisper
-    participant A as Strands agent
-    participant G as GenieX / Qwen
-    participant P as Piper
-    U->>V: Say computer
-    V->>W: Connect recognition and open microphone
-    V-->>U: Play acknowledgement when ready
-    U->>W: Ask a question through the microphone
-    W->>A: Transcribed text
-    A->>G: Conversation and optional tool schemas
-    G->>A: Text or structured tool call
-    A->>A: Execute an enabled tool and return its result
-    A->>P: Answer sentences
-    P->>V: PCM audio
-    V-->>U: Play through USB speaker
-```
+![Local voice and camera data flow](../img/local-voice-flow.svg)
 
-Strands still orchestrates the conversation. Its default language model is now
-locally hosted Qwen3-VL-4B through GenieX's OpenAI-compatible API. Whisper and Piper
-also run locally. [Voice](VOICE.md) explains readiness, turn-taking and the tool gate.
-Nova Sonic is an explicitly selected cloud alternative; it uses AWS credentials
-and Nova Lite for camera questions.
+The ROS `voice_agent` owns the audio session and runs Strands in-process.
+openWakeWord reports detection over Wyoming. Whisper returns text over a WebSocket;
+the voice agent publishes `/voice_transcript` for observers and calls Strands
+directly. Reply sentences go to CPU Piper over HTTP, then PCM goes to the speaker.
+Neither synthesis nor model generation consumes a transcript topic.
+
+Strands can dispatch registered tools after the structured-call probe. A camera
+question uses one fresh compressed ROS frame and the same local GenieX model for
+the image request. See [voice](VOICE.md) and [camera](CAMERA.md) for the tool gates
+and bench workflow.
 
 ## From a velocity command to a map
 

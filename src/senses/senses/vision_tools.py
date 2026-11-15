@@ -1,72 +1,73 @@
-"""Vision tools backed by a ROS camera frame and Amazon Bedrock."""
+"""Answer camera questions with the latest ROS frame and the local GenieX VLM."""
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import re
 import threading
 import time
 
-import boto3
+from openai import AsyncOpenAI
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 from strands import tool
 
+_CAMERA_QUESTION = re.compile(
+    r"\b(?:what (?:can|do) you see|what(?: is|'s) in front of you|"
+    r"look (?:around|at (?:this|that|the camera|the image|what is in front of you))|"
+    r"what(?: is|'s) (?:in|on) (?:the|your) (?:camera|image|frame)|"
+    r"(?:use|check|inspect|describe) (?:the|your) (?:camera|image|frame))\b",
+    re.IGNORECASE,
+)
+_MAX_FRAME_BYTES = 4 * 1024 * 1024
 
-def _normalise_image_format(format_text: str) -> str:
-    value = (format_text or "").lower()
-    if "png" in value:
-        return "png"
-    if "webp" in value:
-        return "webp"
-    if "jpeg" in value or "jpg" in value or "compressed" in value:
+
+def is_camera_question(text: str) -> bool:
+    return bool(_CAMERA_QUESTION.search(text.replace("’", "'")))
+
+
+def _image_format(data: bytes) -> str | None:
+    if data.startswith(b"\xff\xd8\xff"):
         return "jpeg"
-    return "jpeg"
-
-
-def _extract_text(response: dict) -> str:
-    content = response.get("output", {}).get("message", {}).get("content", [])
-    parts = []
-    for item in content:
-        text = item.get("text")
-        if text:
-            parts.append(text)
-    return "\n".join(parts).strip()
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "webp"
+    return None
 
 
 class VisionController:
-    """Keeps the latest camera frame and exposes a Bedrock vision tool."""
+    """Keep a bounded, recent camera snapshot for read-only questions."""
 
     def __init__(
         self,
         ros_node,
         *,
         topic: str,
-        model_id: str,
-        aws_profile: str,
-        aws_region: str,
+        local_base_url: str,
+        local_model: str,
         enabled: bool = True,
         frame_timeout_seconds: float = 3.0,
-        local_base_url: str = "",
-        local_model: str = "",
     ):
         self._local_base_url = local_base_url
         self._local_model = local_model
         self._node = ros_node
         self._topic = topic
-        self._model_id = model_id
-        self._aws_profile = aws_profile
-        self._aws_region = aws_region
-        self._enabled = enabled
+        self.enabled = enabled
         self._frame_timeout_seconds = frame_timeout_seconds
         self._condition = threading.Condition()
         self._latest_frame: CompressedImage | None = None
         self._latest_frame_time = 0.0
 
-        self._subscription = ros_node.create_subscription(
-            CompressedImage,
-            topic,
-            self._on_frame,
-            1,
-        )
+        self._subscription = None
+        if self.enabled:
+            self._subscription = ros_node.create_subscription(
+                CompressedImage,
+                topic,
+                self._on_frame,
+                QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT),
+            )
 
     def _on_frame(self, msg: CompressedImage) -> None:
         with self._condition:
@@ -75,110 +76,75 @@ class VisionController:
             self._condition.notify_all()
 
     def _wait_for_frame(self) -> CompressedImage | None:
-        deadline = time.monotonic() + self._frame_timeout_seconds
         with self._condition:
-            while self._latest_frame is None and time.monotonic() < deadline:
-                self._condition.wait(timeout=0.2)
-            if time.monotonic() - self._latest_frame_time > self._frame_timeout_seconds:
-                return None
-            return self._latest_frame
-
-    def _client(self):
-        session = boto3.Session(
-            profile_name=self._aws_profile or None,
-            region_name=self._aws_region,
-        )
-        return session.client("bedrock-runtime")
-
-    def make_tools(self) -> list:
-        ctrl = self
-
-        @tool
-        def inspect_camera_view(question: str = "What can you see?") -> str:
-            """Answer a visual question using the latest camera frame from the robot."""
-            if not ctrl._enabled:
-                return "ERROR: Vision tools are disabled."
-
-            frame = ctrl._wait_for_frame()
-            if frame is None:
-                return f"ERROR: No camera frame received yet on {ctrl._topic}."
-
-            image_bytes = bytes(frame.data)
-            if not image_bytes:
-                return f"ERROR: Latest camera frame on {ctrl._topic} was empty."
-
-            image_format = _normalise_image_format(frame.format)
-            prompt = (
-                "You are looking through a robot camera. "
-                "Answer the user's visual question briefly and concretely. "
-                "Mention uncertainty when the image is unclear. "
-                f"Question: {question}"
+            received = self._condition.wait_for(
+                lambda: (
+                    self._latest_frame is not None
+                    and time.monotonic() - self._latest_frame_time <= self._frame_timeout_seconds
+                ),
+                timeout=self._frame_timeout_seconds,
             )
+            return self._latest_frame if received else None
 
-            try:
-                if ctrl._local_base_url:
-                    from openai import OpenAI
+    async def inspect_camera_view(self, question: str = "What can you see?") -> str:
+        if not self.enabled:
+            return "I can't inspect the camera in this session."
 
-                    encoded = base64.b64encode(image_bytes).decode()
-                    with OpenAI(
-                        base_url=ctrl._local_base_url,
-                        api_key="local-no-auth",
-                        timeout=30,
-                        max_retries=0,
-                    ) as client:
-                        result = client.chat.completions.create(
-                            model=ctrl._local_model,
-                            messages=[
-                                {
-                                    "role": "user",
-                                    "content": [
-                                        {"type": "text", "text": prompt},
-                                        {
-                                            "type": "image_url",
-                                            "image_url": {
-                                                "url": f"data:image/{image_format};base64,{encoded}"
-                                            },
-                                        },
-                                    ],
-                                }
-                            ],
-                            max_tokens=300,
-                            temperature=0.2,
-                        )
-                    return (
-                        result.choices[0].message.content or "ERROR: Vision model returned no text."
-                    )
-                response = ctrl._client().converse(
-                    modelId=ctrl._model_id,
+        frame = await asyncio.to_thread(self._wait_for_frame)
+        if frame is None:
+            self._node.get_logger().warn(f"No recent camera frame on {self._topic}")
+            return "I haven't received a recent camera frame."
+        if not 0 < len(frame.data) <= _MAX_FRAME_BYTES:
+            return "The latest camera frame is empty or too large to inspect."
+
+        image_bytes = bytes(frame.data)
+        image_format = _image_format(image_bytes)
+        if image_format is None:
+            return "I can't read the format of the latest camera frame."
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        prompt = (
+            "You are looking through a robot camera. "
+            "Answer the user's visual question briefly and concretely. "
+            "Mention uncertainty when the image is unclear. "
+            f"Question: {question}"
+        )
+        try:
+            async with AsyncOpenAI(
+                base_url=self._local_base_url,
+                api_key="local-no-auth",
+                timeout=30,
+                max_retries=0,
+            ) as client:
+                result = await client.chat.completions.create(
+                    model=self._local_model,
                     messages=[
                         {
                             "role": "user",
                             "content": [
-                                {"text": prompt},
+                                {"type": "text", "text": prompt},
                                 {
-                                    "image": {
-                                        "format": image_format,
-                                        "source": {"bytes": image_bytes},
-                                    }
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:image/{image_format};base64,{encoded}"
+                                    },
                                 },
                             ],
                         }
                     ],
-                    inferenceConfig={
-                        "maxTokens": 300,
-                        "temperature": 0.2,
-                        "topP": 0.9,
-                    },
+                    max_tokens=300,
+                    temperature=0.2,
                 )
-            except Exception as exc:
-                ctrl._node.get_logger().warn(
-                    f"Vision Bedrock call failed: {type(exc).__name__}: {exc}"
-                )
-                return f"ERROR: Vision request failed: {type(exc).__name__}: {exc}"
+        except Exception as exc:
+            self._node.get_logger().warn(f"GenieX vision call failed: {type(exc).__name__}: {exc}")
+            return "I couldn't analyse the latest camera frame."
+        if result.choices and (text := result.choices[0].message.content):
+            return text.strip() or "The local vision model returned no description."
+        return "The local vision model returned no description."
 
-            text = _extract_text(response)
-            if not text:
-                return "ERROR: Vision model returned no text."
-            return text
+    def make_tools(self) -> list:
+        @tool
+        async def inspect_camera_view(question: str = "What can you see?") -> str:
+            """Answer a visual question using the latest camera frame from the robot."""
+            return await self.inspect_camera_view(question)
 
-        return [inspect_camera_view]
+        return [inspect_camera_view] if self.enabled else []

@@ -408,3 +408,70 @@ def test_asr_cleanup_timeout_preserves_original_transcription_failure():
         assert asr.session is None and asr.ws is None
 
     asyncio.run(run())
+
+
+def test_camera_question_routing_distinguishes_visual_and_navigation_requests():
+    from senses.vision_tools import is_camera_question
+
+    assert is_camera_question("R2, what can you see?")
+    assert is_camera_question("What’s in front of you?")
+    assert is_camera_question("Look at this and identify it.")
+    assert not is_camera_question("Can you drive to the kitchen?")
+    assert not is_camera_question("Look at the numbers and add them.")
+
+
+def test_camera_uses_only_configured_geniex_and_handles_missing_frame(monkeypatch):
+    from senses import vision_tools
+
+    subscriptions, requests = [], []
+
+    class Client:
+        def __init__(self, **kwargs):
+            assert kwargs["base_url"] == "http://127.0.0.1:18181/v1"
+            self.chat = SimpleNamespace(completions=self)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            requests.append(kwargs)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="A red box."))]
+            )
+
+    monkeypatch.setattr(vision_tools, "AsyncOpenAI", Client)
+    node = SimpleNamespace(
+        create_subscription=lambda *args: subscriptions.append(args),
+        get_logger=lambda: SimpleNamespace(warn=lambda _: None),
+    )
+    options = dict(
+        topic="/image_viz/compressed",
+        local_base_url="http://127.0.0.1:18181/v1",
+        local_model="fixture-model",
+        frame_timeout_seconds=0.2,
+    )
+    disabled = vision_tools.VisionController(node, enabled=False, **options)
+    assert (
+        asyncio.run(disabled.inspect_camera_view()) == "I can't inspect the camera in this session."
+    )
+    assert not subscriptions and not requests and not disabled.make_tools()
+
+    controller = vision_tools.VisionController(node, **options)
+    assert subscriptions[0][1] == "/image_viz/compressed"
+    assert (
+        asyncio.run(controller.inspect_camera_view()) == "I haven't received a recent camera frame."
+    )
+    assert not requests
+
+    async def inspect_frame():
+        subscriptions[0][2](SimpleNamespace(data=b"\xff\xd8\xfffixture"))
+        return await controller.inspect_camera_view("Is the box red?")
+
+    assert asyncio.run(inspect_frame()) == "A red box."
+    assert requests[0]["model"] == "fixture-model"
+    content = requests[0]["messages"][0]["content"]
+    assert "Is the box red?" in content[0]["text"]
+    assert content[1]["image_url"]["url"] == "data:image/jpeg;base64,/9j/Zml4dHVyZQ=="

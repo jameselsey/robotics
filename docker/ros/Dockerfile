@@ -13,8 +13,7 @@ RUN if [ ! -x /opt/robot-venv/bin/python ]; then apt-get update && apt-get insta
     && rm -rf /var/lib/apt/lists/*; fi
 WORKDIR /workspace
 RUN if [ ! -x /opt/robot-venv/bin/python ]; then apt-get update && apt-get install -y --no-install-recommends \
-    python3-venv portaudio19-dev alsa-utils ffmpeg python3-gi \
-    gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-good \
+    python3-venv portaudio19-dev alsa-utils ffmpeg \
     ros-jazzy-rmw-cyclonedds-cpp && rm -rf /var/lib/apt/lists/*; fi
 RUN test -x /opt/robot-venv/bin/python || python3 -m venv --system-site-packages /opt/robot-venv
 ENV PATH=/opt/robot-venv/bin:$PATH
@@ -45,7 +44,7 @@ WORKDIR /workspace
 COPY tools tools
 COPY test test
 COPY firmware firmware
-COPY Makefile pyproject.toml .dockerignore docker-compose.yml compose.hardware.yaml compose.nova.yaml compose.bench.yaml vendor.repos ./
+COPY Makefile pyproject.toml .dockerignore docker-compose.yml compose.hardware.yaml compose.bench.yaml compose.bench-camera.yaml vendor.repos ./
 COPY docker docker
 RUN ln -s /opt/robot/src /workspace/src
 CMD ["bash", "/workspace/tools/check.sh"]

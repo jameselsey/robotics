@@ -1,10 +1,8 @@
 # Direct application dependencies. Transitive ARM64/Python 3.12 lock: docker/ros/requirements.lock.
 # ROS/colcon libraries remain distribution packages and are exposed through system site-packages.
-strands-agents[bidi,openai]==1.41.0
+# OpenAI SDK is listed directly for the local endpoint.
+strands-agents==1.41.0
 strands-agents-tools==0.8.9
-aws-sdk-bedrock-runtime[awscrt]==0.6.0
-playsound==1.2.2
-pywebrtc-audio==0.1.0
 openai==2.44.0
 websockets==16.0
 # Keep ROS Jazzy's NumPy 1.x ABI for distro-built libraries.

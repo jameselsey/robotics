@@ -86,15 +86,25 @@ class LocalAudio:
             self.led.audio_bytes(pcm)
             return (pcm.ljust(wanted, b"\0"), pyaudio.paComplete if done else pyaudio.paContinue)
 
-        stream = self.pa.open(
-            format=pyaudio.paInt16,
-            channels=1,
-            rate=rate,
-            output=True,
-            output_device_index=self.output_device,
-            frames_per_buffer=frame_bytes // 2,
-            stream_callback=callback,
-        )
+        def open_output():
+            return self.pa.open(
+                format=pyaudio.paInt16,
+                channels=1,
+                rate=rate,
+                output=True,
+                output_device_index=self.output_device,
+                frames_per_buffer=frame_bytes // 2,
+                stream_callback=callback,
+            )
+
+        try:
+            stream = open_output()
+        except OSError as exc:
+            if exc.errno != pyaudio.paDeviceUnavailable:
+                raise
+            # Retry once before consuming PCM, so audio cannot be replayed.
+            await asyncio.sleep(0.1)
+            stream = open_output()
         try:
             async for chunk in source:
                 total += len(chunk)

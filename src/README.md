@@ -5,7 +5,7 @@
 | `bringup` | Robot launch orchestration, Foxglove, SLAM, localization, Nav2, and health/pose helpers | `ament_cmake` |
 | `drive_controller` | `/cmd_vel` motor commands, measured encoder odometry, TF, wheel diagnostics, and calibration | `ament_python` |
 | `joystick` | Xbox input, deadman teleoperation, and voice-session controls | `ament_cmake` |
-| `senses` | Local/Nova voice agent, audio feedback, camera launch, vision tools, room markers, and movement/navigation tools | `ament_python` |
+| `senses` | Local voice agent, audio feedback, camera launch, vision tools, room markers, and movement/navigation tools | `ament_python` |
 | `tank_description` | Robot URDF/Xacro and description resources | `ament_cmake` |
 
 CMake packages can install launch, YAML, URDF, and Python helper scripts without
@@ -30,8 +30,7 @@ longer tracked. The removed `tank.urdf.xacro` was an unused older description;
 the empty view launch file had no behavior.
 
 Within `senses`, `voice_agent.py` remains the ROS/wake-word adapter.
-`voice_config.py` declares and normalizes settings, `nova_backend.py` constructs
-the Nova model and holds the unchanged prompt, `conversation_session.py` owns
+`voice_config.py` declares and normalizes settings, `conversation_session.py` owns
 async task lifetimes, and `audio_devices.py` selects input/output devices.
 Existing audio processing, vision, movement, and semantic navigation modules
 retain their responsibilities. `local_backend.py` and `local_audio.py` implement
@@ -66,11 +65,10 @@ without starting nodes. Included launch arguments are available from full bringu
 | `saved_map_file` | `ROBOT_MAP_FILE` environment value, or `maps/house.yaml` relative to launch working directory |
 | `localization_pose_file` | `$ROS_HOME/robopi/localization_pose.json`, falling back to `~/.ros` |
 
-The voice YAML exposes buffer sizes, gate/AEC settings, wake settings and MCU
+The voice YAML exposes wake settings, model tool gates and MCU
 LED feedback settings. Named launch parameters override corresponding YAML
 values; YAML overrides node defaults for other settings. Use launch arguments for
-AWS profile/region, model selection, devices, and endpoints. Credentials stay in
-the AWS credential provider, never YAML. `navigation_log_path` can be set in the
+model selection, devices, and endpoints. `navigation_log_path` can be set in the
 voice YAML; its default follows `$ROS_HOME/robopi/navigation_events.jsonl`.
 
 The Make targets now use Compose and the installed overlays, without host ROS

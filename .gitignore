@@ -29,3 +29,6 @@ second_voice.wav
 .env.*
 !.env.example
 runtime/
+
+# Local credential directories
+.aws/

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="520" viewBox="0 0 1410 520" role="img" aria-labelledby="title description">
+<title id="title">How R2 hears and answers</title>
+<desc id="description">The voice agent streams microphone audio to openWakeWord and then Whisper. It passes the transcript directly to Strands. Piper synthesizes the reply and the voice agent plays it. ROS topics report transcript and state separately.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#526980"/></marker></defs>
+<style>
+text {font-family:system-ui,sans-serif;fill:#142638}
+.title {font-size:21px;font-weight:700}
+.sub {font-size:17px;fill:#354c62}
+.kicker {font-size:13px;font-weight:700;fill:#466785;letter-spacing:1px}
+.edge {stroke:#526980;stroke-width:2;marker-end:url(#arrow)}
+</style>
+<rect width="1410" height="520" rx="22" fill="#f4f8fc"/>
+<text x="32" y="55" font-size="32" font-weight="700">How R2 hears and answers</text>
+<text x="32" y="86" class="sub">The ROS voice node coordinates each turn. All models run on the VENTUNO Q.</text>
+
+<rect x="32" y="124" width="204" height="123" rx="12" fill="#ffffff" stroke="#9bb2c9"/>
+<text class="kicker" x="46" y="150">MIC INPUT</text>
+<text class="title" x="46" y="180">Microphone</text>
+<text class="sub" x="46" y="208">Listen for</text>
+<text class="sub" x="46" y="230">the wake word</text>
+<path class="edge" d="M236 185H258"/>
+<rect x="260" y="124" width="204" height="123" rx="12" fill="#ffffff" stroke="#9bb2c9"/>
+<text class="kicker" x="274" y="150">WAKE</text>
+<text class="title" x="274" y="180">openWakeWord</text>
+<text class="sub" x="274" y="208">Detect ‘computer’</text>
+<text class="sub" x="274" y="230">over Wyoming</text>
+<path class="edge" d="M464 185H486"/>
+<rect x="488" y="124" width="204" height="123" rx="12" fill="#ffffff" stroke="#9bb2c9"/>
+<text class="kicker" x="502" y="150">TRANSCRIBE</text>
+<text class="title" x="502" y="180">Whisper</text>
+<text class="sub" x="502" y="208">Return question text</text>
+<text class="sub" x="502" y="230">over WebSocket</text>
+<path class="edge" d="M692 185H714"/>
+<rect x="716" y="124" width="204" height="123" rx="12" fill="#e3f0fc" stroke="#9bb2c9"/>
+<text class="kicker" x="730" y="150">ANSWER</text>
+<text class="title" x="730" y="180">Strands</text>
+<text class="sub" x="730" y="208">Voice node passes text</text>
+<text class="sub" x="730" y="230">directly to the agent</text>
+<path class="edge" d="M920 185H942"/>
+<rect x="944" y="124" width="204" height="123" rx="12" fill="#e3f0fc" stroke="#9bb2c9"/>
+<text class="kicker" x="958" y="150">SYNTHESIZE</text>
+<text class="title" x="958" y="180">CPU Piper</text>
+<text class="sub" x="958" y="208">Receive reply text</text>
+<text class="sub" x="958" y="230">over HTTP</text>
+<path class="edge" d="M1148 185H1170"/>
+<rect x="1172" y="124" width="204" height="123" rx="12" fill="#ffffff" stroke="#9bb2c9"/>
+<text class="kicker" x="1186" y="150">PLAY</text>
+<text class="title" x="1186" y="180">USB speaker</text>
+<text class="sub" x="1186" y="208">Voice node plays</text>
+<text class="sub" x="1186" y="230">Piper’s PCM audio</text>
+<path d="M818 247V283" stroke="#526980" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="32" y="284" width="427" height="174" rx="12" fill="#ffffff" stroke="#9bb2c9"/>
+<text class="kicker" x="46" y="310">ROS OBSERVATION</text>
+<text class="title" x="46" y="340">State and transcripts</text>
+<text class="sub" x="46" y="368">/voice_state</text>
+<text class="sub" x="46" y="390">/voice_transcript</text>
+<text class="sub" x="46" y="412">For Foxglove and other subscribers.</text>
+<rect x="488" y="284" width="431" height="174" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="kicker" x="502" y="310">LOCAL MODEL</text>
+<text class="title" x="502" y="340">GenieX Qwen3-VL</text>
+<text class="sub" x="502" y="368">Handles conversation and tool selection.</text>
+<text class="sub" x="502" y="390">For visual questions the voice node sends</text>
+<text class="sub" x="502" y="412">a fresh frame from /image_viz/compressed.</text>
+<rect x="948" y="284" width="430" height="174" rx="12" fill="#fff3db" stroke="#9bb2c9"/>
+<text class="kicker" x="962" y="310">TOOL ACCESS</text>
+<text class="title" x="962" y="340">Camera and robot tools</text>
+<text class="sub" x="962" y="368">Read-only camera works on the bench.</text>
+<text class="sub" x="962" y="390">Movement and navigation require the</text>
+<text class="sub" x="962" y="412">structured-call probe and tool gate.</text>
+<text x="32" y="493" class="sub">The transcript topic is for monitoring. The voice node sends the question to Strands and the reply to Piper directly.</text>
+</svg>

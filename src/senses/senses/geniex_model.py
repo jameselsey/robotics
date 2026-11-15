@@ -9,6 +9,7 @@ or executes XML/JSON response text as a tool call.
 
 import copy
 import json
+from contextlib import aclosing
 
 
 def render_tool_prompt(request, mode):
@@ -40,11 +41,29 @@ def render_tool_prompt(request, mode):
     return request
 
 
-def create_model(*, tool_prompt_mode="qwen3", **model_args):
+def create_model(*, tool_prompt_mode="qwen3", logger=None, **model_args):
     from strands.models.openai import OpenAIModel
 
     class GenieXModel(OpenAIModel):
         def format_request(self, *args, **kwargs):
             return render_tool_prompt(super().format_request(*args, **kwargs), tool_prompt_mode)
+
+        async def stream(self, *args, **kwargs):
+            text = ""
+            tools = []
+            async with aclosing(super().stream(*args, **kwargs)) as events:
+                async for event in events:
+                    delta = event.get("contentBlockDelta", {}).get("delta", {})
+                    tool = event.get("contentBlockStart", {}).get("start", {}).get("toolUse")
+                    text = (text + delta.get("text", ""))[:1001]
+                    if tool:
+                        tools.append(tool["name"])
+                    if logger is not None and "messageStop" in event:
+                        reason = event["messageStop"]["stopReason"]
+                        preview = text[:1000] + ("…" if len(text) > 1000 else "")
+                        logger.info(
+                            f"GenieX response: stop={reason}, tools={tools!r}, text={preview!r}"
+                        )
+                    yield event
 
     return GenieXModel(**model_args)

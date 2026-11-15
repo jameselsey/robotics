@@ -1,7 +1,17 @@
 # Camera and visual questions
 
 The Brio webcam supplies video and the microphone. Full robot launch includes
-camera capture; bench voice disables camera and vision.
+camera capture. Normal bench mode enables the camera. Use `make launch-bench-audio` for voice without it.
+
+On the unwired bench, run this from your VENTUNO SSH terminal:
+
+```bash
+CAMERA_DEVICE=/dev/video0 make launch-bench
+```
+
+This adds the selected camera to the bench. Drive, Router, LiDAR, controller and
+navigation remain disabled. Set `CAMERA_DEVICE` to the actual capture device
+when it differs from `/dev/video0`.
 
 ```mermaid
 flowchart LR
@@ -11,7 +21,7 @@ flowchart LR
     Throttle --> Viz["/image_viz/compressed"]
     Viz --> Fox[Foxglove image panel]
     Viz --> Tool[Latest-frame vision tool]
-    Tool --> Model[Local GenieX or cloud Nova Lite]
+    Tool --> Model[GenieX Qwen3-VL]
 ```
 
 Set the host camera path with `CAMERA_DEVICE` in `.env`; the hardware overlay maps
@@ -19,11 +29,12 @@ it to `/dev/video0` in ROS. [eyes.launch.py](../src/senses/launch/eyes.launch.py
 owns capture/throttling; [bringup](../src/bringup/launch/all.launch.py) owns the
 Foxglove whitelist. Compressed transport plugins are installed in the image.
 
-`inspect_camera_view` answers a question using a recent compressed still frame.
-Local mode sends the image to GenieX; Nova uses Bedrock Nova Lite. It reports an
-error if no fresh frame is available. It is still-frame Q&A, not continuous video
-analysis. Local inspection is available only after the local tool gate is enabled
-and passes its runtime probe; see [voice](VOICE.md#strands-and-robot-tools).
+An explicit visual question such as “What can you see?” sends one recent
+compressed frame and the question to the local GenieX Qwen3-VL endpoint. If the
+frame is missing or stale, the voice agent reports that it cannot see. A visual
+question can use the read-only camera path independently of movement and
+navigation tools. When structured Strands tools are enabled, the agent can also
+call `inspect_camera_view`.
 
-Try “What can you see?” after checking the image in Foxglove. Actual VENTUNO
-camera/vision and Mac rendering acceptance are pending [connected-hardware checks](ACCEPTANCE.md).
+Check the image in Foxglove, ask “What can you see?”, then confirm that the
+description matches the scene. Record the result in [acceptance](ACCEPTANCE.md).

@@ -6,11 +6,10 @@ execution boundary and reproducible build inputs.
 
 ## Isolation
 
-ROS Jazzy, Python/Strands, PyAudio, AEC libraries and the pinned LiDAR overlay live
+ROS Jazzy, Python/Strands, PyAudio and the pinned LiDAR overlay live
 inside ARM64 images. No host ROS, venv or `~/vendor_ws` is required. Runtime uses
 installed overlays, a read-only root filesystem, dropped capabilities and scoped
 device mounts. Only the hardware overlay adds Router/camera/LiDAR/input access.
-Nova credentials are a separate read-only mount for `ros-nova` only.
 
 `make test` runs `checks` with no network, devices, credentials, mounts or Docker
 socket. Production imports/resources run in a separate process from unit stubs,
@@ -46,9 +45,10 @@ this is not a bit-for-bit apt snapshot. GenieX reuses the board's validated host
 runtime read-only with updates disabled. Accelerator libraries/firmware remain
 host prerequisites; new-board provisioning is not automated here.
 
-ASR/TTS setup downloads pinned Whisper Small Quantized 0.57.0 and Piper English
-0.57.1 artifact bundles named `qualcomm-qcs8275`. Those are bundle identifiers;
-the actual board identifies as VENTUNO/QCS8300. Large models stay outside Git/images.
+ASR setup downloads the pinned Whisper Small Quantized 0.57.0 bundle named
+`qualcomm-qcs8275`. The board identifies as VENTUNO/QCS8300. Piper runs on the
+CPU with the British English voice from the Pi baseline. Its small, read-only service
+makes no accelerator or audio device mounts. Model files stay outside Git.
 
 ## Persistent data
 

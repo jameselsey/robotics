@@ -34,9 +34,6 @@ def generate_launch_description():
                 "voice_params_file",
                 default_value=os.path.join(senses_share_dir, "config", "voice_agent.yaml"),
             ),
-            DeclareLaunchArgument(
-                "voice_backend", default_value=os.environ.get("VOICE_BACKEND", "local")
-            ),
             DeclareLaunchArgument("enable_robot_io", default_value="true"),
             DeclareLaunchArgument("enable_camera", default_value="true"),
             DeclareLaunchArgument("camera_device", default_value="/dev/video0"),
@@ -45,22 +42,15 @@ def generate_launch_description():
             DeclareLaunchArgument("audio_output_device_index", default_value="-1"),
             DeclareLaunchArgument("oww_host", default_value="127.0.0.1"),
             DeclareLaunchArgument("oww_port", default_value="10400"),
-            DeclareLaunchArgument("aws_profile", default_value="default"),
-            DeclareLaunchArgument("aws_region", default_value="us-east-1"),
-            DeclareLaunchArgument("nova_model_id", default_value="amazon.nova-2-sonic-v1:0"),
-            DeclareLaunchArgument("nova_voice", default_value="amy"),
             DeclareLaunchArgument("vision_enabled", default_value="true"),
             DeclareLaunchArgument("vision_topic", default_value="/image_viz/compressed"),
-            DeclareLaunchArgument("vision_model_id", default_value="amazon.nova-lite-v1:0"),
             DeclareLaunchArgument(
                 "rooms_config_path",
                 default_value=default_rooms_config,
                 description="Semantic room polygons and reviewed navigation poses",
             ),
-            DeclareLaunchArgument("endpointing_sensitivity", default_value="LOW"),
             DeclareLaunchArgument("idle_timeout_seconds", default_value="45.0"),
-            # Bedrock closes inactive bidirectional streams after about 295 seconds.
-            # End our session first so audio and LED resources are cleaned up locally.
+            # Maximum conversation duration in seconds before returning to wake word.
             DeclareLaunchArgument("max_session_seconds", default_value="240.0"),
             DeclareLaunchArgument(
                 "enable_lidar",
@@ -80,9 +70,6 @@ def generate_launch_description():
                 parameters=[
                     LaunchConfiguration("voice_params_file"),
                     {
-                        "voice_backend": ParameterValue(
-                            LaunchConfiguration("voice_backend"), value_type=str
-                        ),
                         "output_device_name": ParameterValue(
                             LaunchConfiguration("audio_output_device_name"), value_type=str
                         ),
@@ -97,17 +84,9 @@ def generate_launch_description():
                         "input_device_name": ParameterValue(
                             LaunchConfiguration("audio_device_name", default="Brio"), value_type=str
                         ),
-                        "aws_profile": ParameterValue(
-                            LaunchConfiguration("aws_profile"), value_type=str
-                        ),
-                        "aws_region": ParameterValue(
-                            LaunchConfiguration("aws_region"), value_type=str
-                        ),
-                        "nova_model_id": ParameterValue(
-                            LaunchConfiguration("nova_model_id"), value_type=str
-                        ),
-                        "nova_voice": ParameterValue(
-                            LaunchConfiguration("nova_voice"), value_type=str
+                        # False forces the robot tools off even if enabled in YAML.
+                        "enable_robot_io": ParameterValue(
+                            LaunchConfiguration("enable_robot_io"), value_type=bool
                         ),
                         "vision_enabled": ParameterValue(
                             LaunchConfiguration("vision_enabled"), value_type=bool
@@ -115,14 +94,8 @@ def generate_launch_description():
                         "vision_topic": ParameterValue(
                             LaunchConfiguration("vision_topic"), value_type=str
                         ),
-                        "vision_model_id": ParameterValue(
-                            LaunchConfiguration("vision_model_id"), value_type=str
-                        ),
                         "rooms_config_path": ParameterValue(
                             LaunchConfiguration("rooms_config_path"), value_type=str
-                        ),
-                        "endpointing_sensitivity": ParameterValue(
-                            LaunchConfiguration("endpointing_sensitivity"), value_type=str
                         ),
                         "idle_timeout_seconds": ParameterValue(
                             LaunchConfiguration("idle_timeout_seconds"), value_type=float

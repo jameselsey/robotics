@@ -13,13 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check(mode):
+    camera_preview = mode == "bench-camera"
+    if camera_preview:
+        mode = "bench"
     args = ["docker", "compose", "-f", str(ROOT / "docker-compose.yml")]
-    if mode in {"robot", "nova"}:
+    if mode == "robot":
         args += ["-f", str(ROOT / "compose.hardware.yaml")]
     if mode == "bench":
         args += ["-f", str(ROOT / "compose.bench.yaml")]
-    if mode == "nova":
-        args += ["-f", str(ROOT / "compose.nova.yaml")]
+        if camera_preview:
+            args += ["-f", str(ROOT / "compose.bench-camera.yaml")]
     args += ["--profile", "bench" if mode == "bench" else "*", "config", "--format", "json"]
     config = json.loads(subprocess.check_output(args, cwd=ROOT, text=True))
     errors = []
@@ -35,15 +38,11 @@ def check(mode):
             f"Free disk: {available / 2**30:.1f} GiB; allow at least 8 GiB for an uncached build."
         )
         return errors
-    selected = (
-        ["ros-nova", "openwakeword"]
-        if mode == "nova"
-        else ["speech", "tts", "geniex", "openwakeword"]
-    )
+    selected = ["speech", "tts", "geniex", "openwakeword"]
     if mode == "robot":
         selected.append("ros")
     if mode == "bench":
-        selected = ["ros-bench", "openwakeword"]
+        selected = ["ros-bench", "openwakeword", "tts"]
     for name in selected:
         service = config["services"][name]
         for volume in service.get("volumes", []):
@@ -57,16 +56,28 @@ def check(mode):
     custom = next((Path(v["source"]) for v in wake_mounts if v["target"] == "/custom"), None)
     if custom is not None and not list(custom.glob("*.tflite")):
         errors.append(f"Wake-word TFLite models missing under {custom}; run make prepare")
-    if mode not in {"nova", "bench"}:
-        for name, folder in (("speech", "asr"), ("tts", "tts")):
-            mounts = config["services"][name]["volumes"]
-            source = Path(
-                next(v["source"] for v in mounts if v["target"] == f"/mnt/work/models/{folder}")
-            )
-            if not list(source.glob("**/*.bin")):
-                errors.append(f"{name}: model binaries missing under {source}; run model setup")
-            if list(source.glob("**/.download")):
-                errors.append(f"{name}: incomplete model download under {source}")
+    tts_mounts = config["services"]["tts"]["volumes"]
+    tts_source = Path(next(v["source"] for v in tts_mounts if v["target"] == "/models"))
+    for line in (ROOT / "docker/tts/model.sha256").read_text().splitlines():
+        expected, filename = line.split()
+        model_file = tts_source / filename
+        if not model_file.is_file():
+            errors.append(f"tts: missing {model_file}; run make setup-tts")
+            continue
+        with model_file.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != expected:
+            errors.append(f"tts: checksum mismatch for {model_file}; run make setup-tts")
+
+    if mode != "bench":
+        speech_mounts = config["services"]["speech"]["volumes"]
+        source = Path(
+            next(v["source"] for v in speech_mounts if v["target"] == "/mnt/work/models/asr")
+        )
+        if not list(source.glob("**/*.bin")):
+            errors.append(f"speech: model binaries missing under {source}; run model setup")
+        if list(source.glob("**/.download")):
+            errors.append(f"speech: incomplete model download under {source}")
         mounts = config["services"]["geniex"]["volumes"]
         runtime = Path(next(v["source"] for v in mounts if v["target"] == "/opt/geniex"))
         binary = runtime / "geniex"
@@ -80,7 +91,7 @@ def check(mode):
                 )
         else:
             errors.append(f"GenieX executable missing: {binary}")
-    if mode not in {"nova", "bench"}:
+    if mode != "bench":
         running = subprocess.check_output(["docker", "ps", "-q"], text=True).split()
         if running:
             containers = json.loads(
@@ -95,17 +106,20 @@ def check(mode):
                     errors.append(
                         f"Accelerator already used by {container['Name'].lstrip('/')}; switch stacks from its own terminal"
                     )
-    if mode in {"robot", "nova"}:
+    if mode == "robot":
         print("Runtime startup will require the robot MCU firmware and exclusive launch lock.")
     if mode == "bench":
         import urllib.request
 
         env = config["services"]["ros-bench"]["environment"]
-        for key, suffix in (
+        endpoints = [
             ("SPEECH_URL", "/audio-analytics/v1/api/health"),
-            ("TTS_URL", "/audio-analytics/v1/api/health"),
             ("GENIEX_BASE_URL", "/models"),
-        ):
+        ]
+        # Default Piper is a Compose dependency that has not necessarily started yet.
+        if env.get("BENCH_TTS_URL"):
+            endpoints.append(("TTS_URL", "/audio-analytics/v1/api/health"))
+        for key, suffix in endpoints:
             url = env[key].rstrip("/") + suffix
             try:
                 with urllib.request.urlopen(url, timeout=3) as response:
@@ -118,7 +132,7 @@ def check(mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--mode", choices=("build", "local", "robot", "nova", "bench"), default="build"
+        "--mode", choices=("build", "local", "robot", "bench", "bench-camera"), default="build"
     )
     options = parser.parse_args()
     failures = check(options.mode)

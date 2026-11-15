@@ -29,7 +29,6 @@
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-pyaudio</exec_depend>
-  <exec_depend>python3-boto3</exec_depend>
   <!-- PyPI-only dependencies (Strands, playsound, AWS SDK, WebRTC) are
        installed from the root requirements.txt; do not invent rosdep keys. -->
 

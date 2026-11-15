@@ -1,4 +1,4 @@
-"""Deployment invariants: isolation, opt-in credentials, and persistent artifacts."""
+"""Deployment invariants: isolation, scoped devices, and persistent artifacts."""
 
 import re
 from pathlib import Path
@@ -15,22 +15,34 @@ def test_robot_is_foreground_and_devices_are_scoped():
         assert service.get("privileged", False) is False
         assert service.get("restart", "no") == "no"
         assert service.get("profiles")  # plain `up` must not unexpectedly start hardware
-    for name in ("ros", "ros-nova"):
-        robot = services[name]
-        assert robot["stop_signal"] == "SIGINT"
-        assert robot["network_mode"] == "host"
-        assert robot["read_only"] and "devices" not in robot
-        assert not any(".aws" in str(v) for v in robot["volumes"])
+    robot = services["ros"]
+    assert robot["stop_signal"] == "SIGINT"
+    assert robot["network_mode"] == "host"
+    assert robot["read_only"] and "devices" not in robot
+    assert not any(".aws" in str(v) for v in robot["volumes"])
     assert services["checks"]["network_mode"] == "none"
     assert "volumes" not in services["checks"] and "devices" not in services["checks"]
-    for name in ("speech", "tts", "geniex", "openwakeword"):
+    for name in ("speech", "geniex", "openwakeword"):
         assert all(port.startswith("127.0.0.1:") for port in services[name]["ports"])
         assert "@sha256:" in services[name]["image"]
-    nova = yaml.safe_load((ROOT / "compose.nova.yaml").read_text())["services"]
-    assert list(nova) == ["ros-nova"]
-    assert nova["ros-nova"]["volumes"][0]["read_only"] is True
+    tts = services["tts"]
+    assert all(port.startswith("127.0.0.1:") for port in tts["ports"])
+    assert tts["read_only"] and "devices" not in tts
+    assert tts["build"]["dockerfile"] == "docker/tts/Dockerfile"
+    assert re.search(
+        r"^FROM .+@sha256:[a-f0-9]{64}$",
+        (ROOT / "docker/tts/Dockerfile").read_text(),
+        re.M,
+    )
+    assert services["ros-bench"]["depends_on"]["tts"]["condition"] == "service_healthy"
     hardware = yaml.safe_load((ROOT / "compose.hardware.yaml").read_text())["services"]
-    assert set(hardware) == {"ros", "ros-nova"}
+    assert set(hardware) == {"ros"}
+    camera = yaml.safe_load((ROOT / "compose.bench-camera.yaml").read_text())["services"][
+        "ros-bench"
+    ]
+    assert camera["environment"] == {"BENCH_CAMERA_ENABLED": "true"}
+    assert camera["devices"] == ["${CAMERA_DEVICE:-/dev/video0}:/dev/video0"]
+    assert "volumes" not in camera
     assert len(hardware["ros"]["devices"]) == 4
     assert hardware["ros"]["volumes"][0]["bind"]["create_host_path"] is False
 

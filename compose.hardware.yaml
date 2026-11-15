@@ -17,4 +17,3 @@ x-hardware: &hardware
       bind: {create_host_path: false}
 services:
   ros: *hardware
-  ros-nova: *hardware

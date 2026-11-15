@@ -14,15 +14,18 @@ Keep motor power disconnected until the electrical and hand-turned encoder check
 | MCU firmware starts from flash after MCU-only reset | Passed on unwired board | Read-only Router state: disabled, no fault, no session |
 | Local API and streamed Strands tool/result round trip | Passed with harmless fixture | Phase-4 live probe |
 | Bench speaker replies and acknowledgement timing | User confirmed | Live bench conversation |
+| British English CPU Piper contractions | User confirmed | Spoken preview on the USB speaker |
+| Brio still frame and local VLM | Passed as a direct fixture | Existing GenieX described a real JPEG from the board |
 | Full Linux reboot/power cycle | Pending | Must be operator-run |
-| Camera, LiDAR, Xbox, loaded IO, navigation, cloud Nova | Pending | Connected hardware acceptance below |
+| Camera, LiDAR, Xbox, loaded IO and navigation | Pending | Connected hardware acceptance below |
 | Hosted CI workflow | Added; first hosted run pending | Run after user push |
 
 ## 1. USB devices and visualization
 
 With motor power disconnected, confirm camera, Brio microphone, speaker, LiDAR
 and controller paths/names in `.env`. Run bench voice first; check audible replies,
-transcript logging and Foxglove voice panels. Bench intentionally omits robot IO.
+transcript logging and Foxglove voice panels. Follow the [camera bench check](CAMERA.md)
+for a spoken visual question. Bench leaves MCU and drive IO disabled.
 
 After wiring/electrical checks, launch the full robot with mapping/navigation
 disabled for initial inspection:
@@ -94,16 +97,13 @@ save a map, restart in saved-map mode, set an initial pose and confirm scan/wall
 alignment. Inspect footprint/costmaps and test a nearby manual goal plus cancellation.
 SLAM and AMCL must never both publish `map → odom`.
 
-## 6. Agent tools and optional cloud voice
+## 6. Agent tools
 
 Only after manual hardware/navigation acceptance, enable `local_tools_enabled`
 in voice YAML and relaunch. The runtime must pass its structured-call probe.
 Start with room/status questions and camera inspection, then a reviewed nearby
 goal and explicit cancellation. Validate Xbox voice cancellation separately from
 Nav2 cancellation. The tool probe alone is not physical acceptance.
-
-If using Nova, verify the selected AWS profile/region, read-only credential mount,
-voice output, camera Q&A and cancellation. Refresh SSO outside the container.
 
 ## Record physical results
 
@@ -114,7 +114,7 @@ voice output, camera Q&A and cancellation. Refresh SSO outside the container.
 | Wheels-raised motors/watchdogs | Pending | |
 | Power cycle/manual drive/calibration | Pending | |
 | Mapping/localization/Nav2 | Pending | |
-| Local tools / optional Nova | Pending | |
+| Local tools | Pending | |
 
 Update this table and the [migration checkpoint](VENTUNO_MIGRATION.md) as checks
 are observed. Physical deployment remains incomplete until these stages pass.

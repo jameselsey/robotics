@@ -14,38 +14,33 @@ def launch_arguments(environ):
     defaults = {
         "drive_params_file": "/config/drive/drive_controller.yaml",
         "voice_params_file": "/config/senses/voice_agent.yaml",
-        "voice_backend": environ.get("VOICE_BACKEND", "local"),
         "audio_device_name": environ.get("AUDIO_INPUT_NAME", "Brio"),
         "audio_output_device_name": environ.get("AUDIO_OUTPUT_NAME", ""),
         "foxglove_port": environ.get("FOXGLOVE_PORT", "8765"),
         "oww_host": environ.get("OWW_HOST", "127.0.0.1"),
         "oww_port": environ.get("OWW_PORT", "10400"),
-        "aws_profile": environ.get("AWS_PROFILE", "default"),
-        "aws_region": environ.get("AWS_REGION", "us-east-1"),
         "saved_map_file": environ.get("ROBOT_MAP_FILE", "/maps/house.yaml"),
     }
     extra = shlex.split(environ.get("ROS_LAUNCH_ARGS", ""))
     if any(":=" not in arg or arg.startswith("-") for arg in extra):
         raise ValueError("ROS_LAUNCH_ARGS must contain launch name:=value assignments")
-    if any(
-        arg.startswith(("voice_backend:=", "drive_params_file:=", "voice_params_file:="))
-        for arg in extra
-    ):
-        raise ValueError(
-            "Select backend/configuration through Compose; do not override safety selections"
-        )
+    if any(arg.startswith(("drive_params_file:=", "voice_params_file:=")) for arg in extra):
+        raise ValueError("Select configuration through Compose; do not override safety selections")
     if environ.get("ROBOT_MODE", "robot") == "bench":
         if extra:
             raise ValueError("Bench arguments are fixed; use .env for audio selection")
+        bench_camera = environ.get("BENCH_CAMERA_ENABLED", "false")
+        if bench_camera not in {"true", "false"}:
+            raise ValueError("BENCH_CAMERA_ENABLED must be true or false")
         args += [
             "hardware_backend:=sim",
             "enable_robot_io:=false",
             "enable_joystick:=false",
             "enable_mapping:=false",
             "enable_navigation:=false",
-            "enable_camera:=false",
+            f"enable_camera:={bench_camera}",
             "enable_lidar:=false",
-            "vision_enabled:=false",
+            f"vision_enabled:={bench_camera}",
         ]
     return args + [f"{key}:={value}" for key, value in defaults.items() if value != ""] + extra
 
@@ -60,11 +55,8 @@ def check_mcu(transport):
 
 
 def main():
-    backend = os.environ.get("VOICE_BACKEND", "local")
-    if backend not in {"local", "nova"}:
-        sys.exit(f"Unsupported VOICE_BACKEND: {backend}")
     args = launch_arguments(os.environ)
-    # Both Compose robot variants mount this same persistent state directory.
+    # Robot and bench modes mount this same persistent state directory.
     lock = open(Path(os.environ.get("ROS_HOME", "/state/ros")) / "robot-launch.lock", "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

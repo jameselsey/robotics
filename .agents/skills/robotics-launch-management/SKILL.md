@@ -8,8 +8,8 @@ description: Edit ROS launch and Compose startup orchestration while preserving 
 Read [container operation](../../../docs/CONTAINERS.md), [package architecture](../../../src/README.md), [operating rules](../../../AGENTS.md), Makefile, docker-compose.yml and applicable Compose overlays.
 
 - bringup/all.launch.py owns full orchestration; package launch files own their subsystem. Expose deployment choices as documented arguments, resolve installed resources through package share, and type substitutions explicitly where ROS requires a numeric or boolean parameter.
-- Trace selection from .env/Compose through docker/ros/robot-start.py into included launch files. Preserve local/Nova selection and hardware, bench, mapping and localized/navigation modes.
-- Bench intentionally disables motor IO and sensor/navigation processes. Never enable those incidentally while adding voice or visualization functionality.
+- Trace selection from .env/Compose through docker/ros/robot-start.py into included launch files. Preserve hardware, bench, mapping and localized/navigation modes. Camera bench access must keep motion and Router IO disabled.
+- Bench disables motor IO, LiDAR, controller and navigation. The camera bench overlay mounts only the requested capture device in addition to the existing audio access.
 - Preserve robot-start.py's shared exclusive lock, MCU protocol/status gate and rejection of safety-selection overrides. Keep readiness distinct from API liveness: model warmup and retained ASR session handling matter.
 - Startup/shutdown belongs to the operator's foreground terminal. Do not invoke make launch*, make inference, docker compose up/down/restart, or start/stop/relaunch robotics or inference services. Give the operator the exact command when needed; do not add detached or auto-restart behavior.
 - Declare dependencies and meaningful readiness checks; avoid introducing arbitrary delays to hide missing readiness. Preserve existing ordering unless a supported change requires it.

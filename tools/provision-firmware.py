@@ -96,7 +96,7 @@ def main():
     # Match the foreground launcher's shared lock; never stop an active launch.
     with (ROOT / "runtime/state/ros/robot-launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for service in ("ros", "ros-nova", "ros-bench"):
+        for service in ("ros", "ros-bench"):
             running = subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", f"label=com.docker.compose.service={service}"],
                 text=True,

@@ -11,8 +11,8 @@ import subprocess
 from types import SimpleNamespace
 
 import httpx
+from senses.activity_tracker import ActivityTracker
 from senses.local_backend import API, LocalASR, create_local_agent, stream_sentences
-from senses.nova_audio import ActivityTracker
 
 
 async def check(options):

@@ -13,7 +13,7 @@ RoboPi separates human map meaning from the occupancy map:
 
 ## Agent tools
 
-The Strands `voice_agent` exposes the following tools with Nova, or with local
+The Strands `voice_agent` exposes the following tools with local
 voice after its tool gate is enabled and passes:
 
 - list and describe known rooms;

@@ -1,0 +1,12 @@
+# Optional camera mount for read-only vision on the bench; no MCU or motion I/O.
+services:
+  ros-bench:
+    environment:
+      # true starts the selected camera and enables read-only vision; false is ordinary bench.
+      BENCH_CAMERA_ENABLED: "true"
+    devices:
+      # Host V4L2 capture device, default /dev/video0; driver always opens /dev/video0.
+      - ${CAMERA_DEVICE:-/dev/video0}:/dev/video0
+    group_add:
+      # Device access group ID for the selected V4L2 capture device.
+      - "${VIDEO_GID:-44}"

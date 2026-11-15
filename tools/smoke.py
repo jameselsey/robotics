@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ament_index_python.packages import get_package_share_directory
-from pywebrtc_audio import AudioProcessor
 from senses.local_backend import create_local_agent
 from senses.movement_tools import MovementController
 from senses.voice_config import declare_voice_config
@@ -21,23 +20,12 @@ for module in (
     "senses.room_markers",
     "drive_controller.drive_controller_node",
     "drive_controller.angular_calibration",
-    "strands.experimental.bidi.models",
-    "pywebrtc_audio",
     "pyaudio",
-    "gi",
     "openai",
     "websockets",
 ):
     importlib.import_module(module)
 
-processor = AudioProcessor(
-    sample_rate=16000,
-    num_channels=1,
-    echo_cancellation=True,
-    noise_suppression=True,
-    auto_gain_control=True,
-    stream_delay_ms=10,
-)
 for filename in ("r2-sound-acknowledged.mp3", "stop-listening.mp3"):
     path = Path(get_package_share_directory("senses")) / "resource" / filename
     subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"], check=True)
@@ -49,7 +37,7 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
-print("Production imports, AEC construction, installed resources and launch arguments pass.")
+print("Production imports, installed resources and launch arguments pass.")
 
 # Exercise actual Strands decorator schemas rather than the unit suite's stubs.
 

@@ -1,8 +1,4 @@
-"""Nova model construction and the shared robot-agent prompt."""
-
-from typing import Any
-
-from senses.voice_config import VoiceConfig
+"""Conversation prompt for the local robot agent."""
 
 SYSTEM_PROMPT = (
     "You are a witty robot assistant in a physical robot body. Use British English and keep "
@@ -29,37 +25,6 @@ SYSTEM_PROMPT = (
     "For visual questions, use inspect_camera_view before answering. Visual questions include "
     "what can you see, what am I holding, describe the scene, read this, or identify an object. "
     "Only call tools when the user clearly asks for movement, room location, navigation, vision, "
-    "time, calculation, or sleep. If the user says 'go to sleep', 'stop listening', or 'that's "
+    "time, or sleep. If the user says 'go to sleep', 'stop listening', or 'that's "
     "all', call go_to_sleep."
 )
-
-
-def provider_config(settings: VoiceConfig) -> dict[str, Any]:
-    config: dict[str, Any] = {
-        "audio": {"voice": settings.nova_voice, "output_rate": settings.nova_output_rate},
-        "inference": {
-            "max_tokens": settings.max_tokens,
-            "top_p": settings.top_p,
-            "temperature": settings.temperature,
-        },
-    }
-    if settings.endpointing_sensitivity and "nova-2" in settings.nova_model_id:
-        config["turn_detection"] = {"endpointingSensitivity": settings.endpointing_sensitivity}
-    return config
-
-
-def create_nova_agent(settings: VoiceConfig, tools):
-    """Construct the current backend; importing helpers never opens AWS sessions."""
-    import boto3
-    from strands.experimental.bidi import BidiAgent
-    from strands.experimental.bidi.models import BidiNovaSonicModel
-
-    boto_session = boto3.Session(
-        profile_name=settings.aws_profile or None, region_name=settings.aws_region
-    )
-    model = BidiNovaSonicModel(
-        model_id=settings.nova_model_id,
-        client_config={"boto_session": boto_session},
-        provider_config=provider_config(settings),
-    )
-    return BidiAgent(model=model, tools=tools, system_prompt=SYSTEM_PROMPT)
