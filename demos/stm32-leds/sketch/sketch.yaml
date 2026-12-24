@@ -1,0 +1,17 @@
+profiles:
+  default:
+    # Start the sketch on MCU reset without waiting for an Arduino App on Linux.
+    fqbn: arduino:zephyr:ventunoq:wait_linux_boot=no
+    platforms:
+      # Pin the VENTUNO core and its matching on-board flash recipe.
+      - platform: arduino:zephyr (1.0.0)
+    # Zephyr 1.0.0 includes Router Bridge for Serial support at compile time.
+    # The demo does not start a Bridge or use RPC.
+    libraries:
+      - Arduino_RouterBridge (0.4.3)
+      - Arduino_RPClite (0.3.1)
+      - MsgPack (0.4.2)
+      - ArxContainer (0.7.0)
+      - ArxTypeTraits (0.3.2)
+      - DebugLog (0.8.4)
+default_profile: default
