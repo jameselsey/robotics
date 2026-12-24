@@ -9,7 +9,7 @@ execution boundary and reproducible build inputs.
 ROS Jazzy, Python/Strands, PyAudio and the pinned LiDAR overlay live
 inside ARM64 images. No host ROS, venv or `~/vendor_ws` is required. Runtime uses
 installed overlays, a read-only root filesystem, dropped capabilities and scoped
-device mounts. Only the hardware overlay adds Router/camera/LiDAR/input access.
+device mounts. The hardware overlay provides full peripheral access. Camera bench isolates Router in the LED relay and mounts the voice feedback module read-only.
 
 `make test` runs `checks` with no network, devices, credentials, mounts or Docker
 socket. Production imports/resources run in a separate process from unit stubs,

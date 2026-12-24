@@ -1,12 +1,28 @@
 """MCU LED feedback and sound effects on the selected audio output device."""
 
 import os
+import socket
 import subprocess
 import threading
 
 import numpy as np
 import pyaudio
 from drive_controller.mcu_backend import RouterTransport
+
+
+class BenchLed:
+    def __init__(self, path):
+        self.path = path
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.settimeout(0.15)
+
+    def call(self, method, value):
+        if method != "robot_led":
+            raise ValueError("Bench permits LED feedback only")
+        self.sock.sendto(bytes([round(value * 255)]), self.path)
+
+    def close(self):
+        self.sock.close()
 
 
 class LedController:
@@ -21,10 +37,13 @@ class LedController:
         self._thread.start()
 
     def _writer(self):
-        if os.environ.get("ROBOT_MODE") == "bench":
-            return
         try:
-            if self._transport is None:
+            if os.environ.get("ROBOT_MODE") == "bench":
+                path = os.environ.get("BENCH_LED_SOCKET")
+                if not path:
+                    return
+                self._transport = BenchLed(path)
+            elif self._transport is None:
                 self._transport = RouterTransport()
             while not self._stop.is_set():
                 with self._lock:

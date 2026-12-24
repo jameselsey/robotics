@@ -1,12 +1,55 @@
-# Optional camera mount for read-only vision on the bench; no MCU or motion I/O.
+# Optional camera mount for read-only vision on the bench; ROS has no Router access.
 services:
   ros-bench:
     environment:
       # true starts the selected camera and enables read-only vision; false is ordinary bench.
       BENCH_CAMERA_ENABLED: "true"
+      # Unix datagram path for D11 brightness only. Omit to disable feedback.
+      BENCH_LED_SOCKET: /state/ros/brightness.sock
+    depends_on:
+      # Wait for the isolated LED relay before starting voice playback.
+      bench-led: {condition: service_healthy}
+    volumes:
+      # Read-only voice module override for the installed Jazzy Python package.
+      - ./src/senses/senses/audio_feedback.py:/opt/robot/install/lib/python3.12/site-packages/senses/audio_feedback.py:ro
     devices:
       # Host V4L2 capture device, default /dev/video0; driver always opens /dev/video0.
       - ${CAMERA_DEVICE:-/dev/video0}:/dev/video0
     group_add:
       # Device access group ID for the selected V4L2 capture device.
       - "${VIDEO_GID:-44}"
+  # Only this isolated process can access Router in the camera bench profile.
+  bench-led:
+    # Reuse the installed MCU transport and Python environment.
+    image: robotics-ros:jazzy
+    # Activate only with the bench overlay.
+    profiles: [bench]
+    # Match the voice process UID and GID for the private socket.
+    user: "${ROBOT_UID:-1000}:${ROBOT_GID:-1000}"
+    # Local Unix sockets only.
+    network_mode: none
+    # Restrict writes to the shared socket directory.
+    read_only: true
+    # No Linux capabilities needed.
+    cap_drop: [ALL]
+    # Prevent privilege escalation.
+    security_opt: [no-new-privileges:true]
+    volumes:
+      # Load the relay script read-only.
+      - ./tools/bench_led.py:/bench_led.py:ro
+      # Share the brightness socket with the voice process.
+      - ./runtime/state/ros:/led
+      # Bind the existing Router socket without creating a missing host path.
+      - type: bind
+        source: ${ROUTER_SOCKET:-/var/run/arduino-router.sock}
+        target: /var/run/arduino-router.sock
+        bind: {create_host_path: false}
+    # Run just the brightness relay under the image entrypoint.
+    command: [python3, /bench_led.py]
+    healthcheck:
+      # Socket appears after the idle firmware check succeeds.
+      test: ["CMD", "test", "-S", "/led/brightness.sock"]
+      # Seconds between readiness checks.
+      interval: 2s
+      # Maximum consecutive startup failures.
+      retries: 10
