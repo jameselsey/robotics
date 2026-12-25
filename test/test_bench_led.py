@@ -9,8 +9,9 @@ from tools.bench_led import forward
 class Router:
     def __init__(self):
         self.calls = []
-        self.state = dict(protocol=1, boot=1, session=0, ticks_ms=0, left=0,
-                          right=0, enabled=False, fault="")
+        self.state = dict(
+            protocol=1, boot=1, session=0, ticks_ms=0, left=0, right=0, enabled=False, fault=""
+        )
 
     def call(self, name, *args):
         self.calls.append((name, args))
@@ -38,7 +39,9 @@ def test_brightness_only(tmp_path):
             client.close()
 
 
-@pytest.mark.parametrize("bad", [dict(enabled=True), dict(session=1), dict(fault="x"), dict(protocol=2)])
+@pytest.mark.parametrize(
+    "bad", [dict(enabled=True), dict(session=1), dict(fault="x"), dict(protocol=2)]
+)
 def test_reject_non_idle(bad):
     router = Router()
     router.state.update(bad)
