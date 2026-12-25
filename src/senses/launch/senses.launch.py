@@ -86,7 +86,10 @@ def generate_launch_description():
                         ),
                         # False forces the robot tools off even if enabled in YAML.
                         "enable_robot_io": ParameterValue(
-                            LaunchConfiguration("enable_robot_io"), value_type=bool
+                            False
+                            if os.environ.get("ROBOT_MODE") == "drive"
+                            else LaunchConfiguration("enable_robot_io"),
+                            value_type=bool,
                         ),
                         "vision_enabled": ParameterValue(
                             LaunchConfiguration("vision_enabled"), value_type=bool

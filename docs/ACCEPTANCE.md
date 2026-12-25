@@ -1,7 +1,7 @@
 # Acceptance: from bench to a moving robot
 
 Software tests establish contracts, not real wiring behavior. Work through these
-stages in order, recording observations below. **The VENTUNO is still unwired.**
+stages in order, recording observations below. Left-side bench observations are recorded below.
 Keep motor power disconnected until the electrical and hand-turned encoder checks pass.
 
 ## Evidence so far
@@ -18,7 +18,7 @@ Keep motor power disconnected until the electrical and hand-turned encoder check
 | Brio still frame and local VLM | Passed as a direct fixture | Existing GenieX described a real JPEG from the board |
 | Full Linux reboot/power cycle | Pending | Must be operator-run |
 | Camera, LiDAR, Xbox, loaded IO and navigation | Pending | Connected hardware acceptance below |
-| Hosted CI workflow | Added; first hosted run pending | Run after user push |
+| Hosted CI workflow | See GitHub checks | Review the current revision before merging. |
 
 ## 1. USB devices and visualization
 
@@ -26,6 +26,9 @@ With motor power disconnected, confirm camera, Brio microphone, speaker, LiDAR
 and controller paths/names in `.env`. Run bench voice first; check audible replies,
 transcript logging and Foxglove voice panels. Follow the [camera bench check](CAMERA.md)
 for a spoken visual question. Camera bench permits D11 LED feedback through the relay. Drive IO stays disabled.
+
+For the no-LiDAR setup, use [drive commissioning](OPERATION.md#drive-commissioning-without-lidar)
+with the motor supply physically isolated while testing controller and encoder inputs.
 
 After wiring/electrical checks, launch the full robot with mapping/navigation
 disabled for initial inspection:
@@ -111,7 +114,10 @@ Nav2 cancellation. The tool probe alone is not physical acceptance.
 | --- | --- | --- |
 | USB/Foxglove | Pending | |
 | Camera bench D11 feedback | Operator confirmed | LED followed the spoken reply through the MOSFET board |
-| Motor electrical checks and encoders | Pending | |
+| Xbox and left drive | Operator, tracks removed | Controller opened and left motor turned both ways. No loaded test. |
+| Left encoder | Intermittent | Initially stalled. After cable movement, the MCU count changed from −1 to −5031. Secure the connector and verify direction and repeatability. |
+| Right drive and encoder | Unconnected | Right encoder warnings during two-sided commands were expected. |
+| Driver levels, enable pull-downs and sensor rails | Pending | Check both modules before further powered tests. |
 | Wheels-raised motors/watchdogs | Pending | |
 | Power cycle/manual drive/calibration | Pending | |
 | Mapping/localization/Nav2 | Pending | |

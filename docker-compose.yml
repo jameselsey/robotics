@@ -108,14 +108,14 @@ x-audio: &audio
     retries: 20
 
 services:
-  ros-bench:
+  ros-bench: &bench
     <<: *ros
     profiles: [bench]
     depends_on:
       openwakeword: {condition: service_healthy}
       # Load the local CPU voice before bench warmup or audio capture.
       tts: {condition: service_healthy}
-    environment:
+    environment: &bench-env
       <<: *ros-env
       ROBOT_MODE: bench
       AUDIO_OUTPUT_NAME: "${AUDIO_OUTPUT_NAME:-UACDemoV1.0}"
@@ -125,6 +125,16 @@ services:
       # An explicit URL is checked by preflight because Compose cannot supervise that endpoint.
       BENCH_TTS_URL: "${BENCH_TTS_URL:-}"
       GENIEX_BASE_URL: "${BENCH_GENIEX_BASE_URL:-http://127.0.0.1:18181/v1}"
+
+  # Reuse the bench endpoints and dependencies without starting ros-bench.
+  ros-drive:
+    <<: *bench
+    # Explicit commissioning profile only. Device access requires compose.drive.yaml.
+    profiles: [drive]
+    environment:
+      <<: *bench-env
+      # Real wheel IO, fixed camera and joystick, no mapping or navigation.
+      ROBOT_MODE: drive
 
   ros:
     <<: *ros
@@ -146,7 +156,8 @@ services:
   openwakeword:
     image: rhasspy/wyoming-openwakeword@sha256:b2ddb3d6fe719c88619a2bfcbd96cf74c0f81cef90f6a479eeb7b8aab59e5a13
     platform: linux/arm64
-    profiles: [robot, local-voice, bench]
+    # Drive uses the same wake service as bench voice.
+    profiles: [robot, local-voice, bench, drive]
     restart: "no"
     logging: *logging
     ports: ["127.0.0.1:${WAKE_PORT:-10400}:10400"]
@@ -177,7 +188,8 @@ services:
     # The application wheel lock targets 64-bit ARM Linux.
     platform: linux/arm64
     # Available in the operator-controlled voice, full-robot and bench stacks.
-    profiles: [local-voice, robot, bench]
+    # Drive reuses the bench CPU speech synthesizer.
+    profiles: [local-voice, robot, bench, drive]
     # Unprivileged UID/GID used to read the model files on disk.
     user: "${ROBOT_UID:-1000}:${ROBOT_GID:-1000}"
     # Stop with the operator's Compose stack.

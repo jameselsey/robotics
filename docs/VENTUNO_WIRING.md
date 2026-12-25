@@ -1,9 +1,11 @@
 # VENTUNO motor, encoder and LED wiring
 
-These are the selected VENTUNO pin assignments, **not electrical acceptance**.
-The pinned VENTUNO firmware was provisioned on 2026-10-04 and its safe Router status
-verified after an independent MCU reset. Nothing is wired to the MCU. Confirm driver
-logic, encoder outputs and power design before connecting.
+Use the table below as the single signal map for the robot firmware and shield.
+The Arduino labels and STM32 ports were checked against the sketch, the pinned
+Zephyr core and the official pinout. The operator observed D11 feedback, left
+motor rotation in both directions and left encoder counts on the bench.
+**Right-side operation, connector polarity and electrical margins remain unverified.**
+See the [physical test record](ACCEPTANCE.md#record-physical-results).
 
 ## Which processor does what?
 
@@ -48,14 +50,36 @@ they are not Raspberry Pi header numbers or BCM GPIO numbers.
 These pin/port/PWM assignments agree with the installed-in-isolation Arduino
 Zephyr **1.0.0** VENTUNO variant and its PWM GPIO list. D10 is deliberately unused:
 the PDF labels it PWM but the core's PWM GPIO list omits PB12. D20/D21 are unused
-because the core and PDF labels differ there. IRQ functionality compiles but the
-actual encoder signal rate and interrupt behavior still need bench testing.
+because the core and PDF labels differ there. Left encoder interrupts produced counts. Maximum rate,
+repeatability and right encoder operation still need testing.
 The four encoder inputs use distinct STM32 EXTI lines (11, 10, 0 and 6), avoiding
 same-line conflicts. D0/D1's UART roles are free because Router uses internal USB
 CDC, not those header pins. D11 supplies one common brightness channel for the
 external lights through their driver; separate light channels are not implemented.
 Do not attach SPI hardware while D11 is used for LED output, or serial hardware
 while D0/D1 are used for encoders.
+
+## Harness and power boundaries
+
+- On each eight-pin driver header, use the four control inputs in the table
+  plus logic VCC and GND. Leave both current-sense outputs (`R_IS`, `L_IS`)
+  unconnected. These are separate from the motor encoder. Match printed
+  labels on each board before assigning any connector cavity numbers.
+- The operator used 5 V for BTS7960 logic and reported 3.3 V for the left
+  encoder. The encoder needs a steady rail independent of LED brightness.
+  Treat those as bench observations until verified at the actual connectors.
+- The bench supply switch also energizes the 12 V motor circuit. Provide an
+  independent motor supply disconnect for encoder-only testing. With all
+  power off, isolate both drivers' motor supply feeds before restoring sensor
+  power. Confirm the motor feeds are dead before touching wheels. Keep the
+  motor supply (B+/B−) and motor leads (M+/M−) off the shield.
+- One nonzero drive command asserts **both** enable outputs in this sketch.
+  Each side has a separate enable wire, but software does not isolate a side.
+  Keep unused drivers physically disconnected during single-side work.
+- Reseat and secure the intermittent left encoder connection with all power
+  removed. Verify VCC, GND, A and B end to end, including mating orientation.
+  Reversing A/B changes the count sign. Never swap supply polarity to diagnose
+  missing counts.
 
 ## Electrical prerequisites
 
@@ -150,7 +174,19 @@ LED output expires independently after one second without refresh.
 
 ## Future JST shield
 
-Use the verified jumper assignments as the shield schematic's starting point.
+Start from the signal table above. Use stackable UNO-footprint headers and
+mark occupied nets. Pass-through sockets share the existing signals. Leave
+D10, D12 and D13 available for experimentation. None is listed for hardware
+PWM on this core. Two lights can share the D11 control signal through a
+suitably rated driver if they always dim together. Independent brightness
+requires a separate PWM solution.
+
+Reserve space for a future I²C IMU. Arduino's pinout shows SCL on PH11
+(D21) and SDA on PH12 (D20), while the pinned core lists PH11 as D20 and
+PH12 as D21. Verify the physical SCL/SDA nets, bus selection, pull-ups and
+breakout supply before routing. Do not assume the classic UNO A4/A5 layout.
+Keep Qwiic accessible as an alternative. No IMU connection is accepted yet.
+
 Plan for separate keyed, silkscreened connectors for left and right driver
 logic, left and right encoders, and the LED stage. Include ground at each
 connector and label the verified supply voltage where a connector carries power.
@@ -167,21 +203,6 @@ exits. Check a 1:1 fit template before ordering a prototype.
 
 ## User-operated acceptance sequence
 
-1. Keep motor power disconnected. Verify supply rails, pin labels, pull-downs,
-   level translation, shared ground and encoder/LED circuit specifications.
-2. Resolve base firmware/Router compatibility and provision the VENTUNO sketch
-   through the supported board procedure. Confirm it survives Linux reboot and
-   exposes protocol-1 status before any robot launch.
-3. Verify external LED operation with motors disabled. Hand-turn each track and
-   inspect encoder counts/directions; stationary counts must stay stable.
-4. Raise the tracks, attach motor power with a disconnect within reach, and use
-   your foreground launch terminal. Check zero at startup, forward/reverse and
-   disable on command expiry, Router loss, Linux process loss and MCU reset.
-   Measure stopping latency; check that restoring communications does not move it.
-5. Recheck counts per revolution, left/right inversion, distance scales and turn
-   calibration before ground driving, mapping or navigation.
-
-Firmware provisioning and MCU-reset startup in step 2 are verified on the unwired
-board. Full power-cycle/Linux-reboot persistence, all wiring/load measurements,
-encoder signals and motor/LED behavior remain pending. Mac/Foxglove, controller
-and complete robot acceptance belong to the final integration phase.
+Follow the [acceptance checklist](ACCEPTANCE.md) for the test order, measured
+results and outstanding checks. Complete electrical verification before
+powered motor testing.
