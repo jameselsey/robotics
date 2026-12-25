@@ -8,8 +8,8 @@ acceptance are still pending; use bench voice until [acceptance](ACCEPTANCE.md) 
 
 | Command | Runs |
 | --- | --- |
-| `make launch-bench-audio` | Local voice, robot description and Foxglove without camera or drive IO |
-| `make launch-bench` | Bench voice with the selected USB camera and read-only visual questions |
+| `make launch-bench-audio` | Local voice, robot description and Foxglove without camera, Router or drive IO |
+| `make launch-bench` | Bench voice with camera, read-only visual questions and D11 feedback. Requires idle robot firmware |
 | `make launch` | Local voice, MCU drive, camera/LiDAR, controller and SLAM mapping |
 | `make launch-navigation` | Mapping mode plus Nav2 |
 | `make launch-localized MAP_NAME=house` | Saved map, AMCL and Nav2; no online SLAM |
@@ -84,6 +84,7 @@ Navigation events are in `runtime/state/ros/robopi/navigation_events.jsonl`;
 | `src/senses/config/voice_agent.yaml` | Voice behavior and local tool gate | Relaunch; no image rebuild |
 | `src/senses/config/rooms.yaml` | Room polygons and reviewed navigation poses | Agent reload tool when enabled, or relaunch |
 | Python/launch code or dependencies | Application behavior | `make build`, `make test`, then relaunch |
+| Camera bench LED relay and audio_feedback.py | Read-only source mounts | Relaunch the bench after editing. Build and launch never flash the MCU. |
 | MCU pin/protocol settings | Hardware firmware | Compile and explicitly provision while disconnected; see wiring |
 
 Named launch arguments override their corresponding YAML fields. Other fields use

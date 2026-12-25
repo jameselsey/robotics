@@ -11,6 +11,10 @@ The current bench uses a Brio microphone and generic USB speaker. The existing b
 the CPU Piper service for bench voice. Run `make setup-tts` once before the
 first launch to install the voice and its configuration.
 
+For camera and D11 feedback, install the [robot firmware](VENTUNO_WIRING.md#firmware-and-safety-contract)
+first. Keep motor power disconnected. If the firmware is unavailable, substitute
+`make launch-bench-audio` for the last command.
+
 ```bash
 make setup-tts
 make build
@@ -21,8 +25,10 @@ The default endpoints are Whisper `http://127.0.0.1:8085`, CPU Piper
 `http://127.0.0.1:18086`, and GenieX `http://127.0.0.1:18181/v1`. The
 `BENCH_*` URLs in `.env` let you select existing endpoints. Remove an old `BENCH_TTS_URL` override to use the
 managed CPU voice. Bench mounts sound
-devices and leaves MCU, LiDAR and controller IO disabled. The regular bench starts the camera for read-only [visual questions](CAMERA.md). Use
-`make launch-bench-audio` for a bench without a camera.
+devices and leaves motor, LiDAR and controller IO disabled. The regular bench starts the camera for read-only [visual questions](CAMERA.md). Use
+`make launch-bench-audio` for a bench without a camera or LED relay.
+
+The camera bench uses the robot firmware for D11 voice brightness. Keep motor power disconnected. Only the isolated relay mounts Router. It checks for idle, fault-free firmware before forwarding each brightness byte. The firmware turns D11 off after one second without updates.
 
 Set `AUDIO_INPUT_NAME` and `AUDIO_OUTPUT_NAME` to matching device-name substrings.
 The bench output defaults to `UACDemoV1.0`. This USB speaker accepts 48 kHz;
