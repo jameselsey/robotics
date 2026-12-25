@@ -1,7 +1,7 @@
 # Set up R2 on VENTUNO Q
 
 Run commands on the VENTUNO from the repository root. This board's software and
-firmware are already provisioned; the robot is not yet connected to the chassis.
+firmware are provisioned. Full chassis integration remains pending.
 Use [acceptance](ACCEPTANCE.md) before enabling motion.
 
 ## Host prerequisites

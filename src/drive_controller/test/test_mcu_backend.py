@@ -154,3 +154,65 @@ def test_missing_router_fails_promptly_without_reconnect(tmp_path, monkeypatch):
     with pytest.raises(FileNotFoundError):
         RouterTransport()
     assert time.monotonic() - started < 1
+
+
+@pytest.mark.parametrize("number", [0, 1, 127, 128, 255, 256, 65536, 0xFFFFFFFF])
+def test_unsigned_router_fields_survive_fixint_boundary(number):
+    import msgpack
+    from drive_controller.mcu_backend import _encode_mcu_request
+
+    for method, count, tail in [
+        ("robot_begin", 1, []),
+        ("robot_drive", 4, [-0.25, 0.75]),
+        ("robot_stop", 2, []),
+    ]:
+        request = [0, 42, method, [number] * count + tail]
+        encoded = _encode_mcu_request(msgpack.packb(request))
+        assert msgpack.unpackb(encoded) == request
+        assert encoded.endswith(
+            (b"\xce" + number.to_bytes(4, "big")) * count
+            + b"".join(msgpack.packb(value) for value in tail)
+        )
+
+
+def test_router_preserves_other_messages_and_rejects_bad_counters():
+    import msgpack
+    from drive_controller.mcu_backend import _encode_mcu_request
+
+    for request in ([0, 1, "robot_led", [0.25]], [0, 2, "robot_state", []], [1, 3, None, True]):
+        payload = msgpack.packb(request)
+        assert _encode_mcu_request(payload) == payload
+    for bad in (-1, 2**32, True, 0.5):
+        with pytest.raises(ValueError):
+            _encode_mcu_request(msgpack.packb([0, 4, "robot_stop", [1, bad]]))
+
+
+@pytest.mark.parametrize("before", [(0, 0), (0.2, 0), (0, -0.2), (0.1, -0.1)])
+def test_zero_command_stops_without_expiring_idle_session(before):
+    clock, transport, backend = fixture()
+    backend.drive(*before)
+    assert transport.pwm == before
+    backend.drive(0.0, -0.0)
+    assert transport.pwm == (0, 0)
+    assert transport.deadline is None
+    assert transport.seq == backend.seq == 2
+    for _ in range(30):
+        clock.value += 0.02
+        state = backend.poll()
+        assert state.session == backend.session and not state.enabled
+    backend.drive(0.1, 0)
+    assert transport.pwm == (0.1, 0)
+    clock.value += 0.26
+    assert transport.call("robot_state")["session"] == 0
+    assert transport.pwm == (0, 0)
+
+
+def test_zero_command_rejection_latches_fault():
+    _, transport, backend = fixture()
+    transport.session = 0
+    with pytest.raises(ConnectionError, match="rejected"):
+        backend.drive(0, 0)
+    assert backend.failed
+    with pytest.raises(ConnectionError, match="latched"):
+        backend.drive(0.1, 0)
+    assert transport.pwm == (0, 0)

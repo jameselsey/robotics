@@ -1,14 +1,15 @@
 # Launch, observe and maintain R2
 
 Run from the repository root on the board, usually through SSH. **Launch in your
-own foreground terminal** so Ctrl-C remains available. Chassis wiring and physical
-acceptance are still pending; use bench voice until [acceptance](ACCEPTANCE.md) is complete.
+own foreground terminal** so Ctrl-C remains available. Full chassis integration remains pending.
+For voice-only use, use bench voice until [acceptance](ACCEPTANCE.md) is complete.
 
 ## Choose a mode
 
 | Command | Runs |
 | --- | --- |
 | `make launch-bench-audio` | Local voice, robot description and Foxglove without camera, Router or drive IO |
+| `make launch-drive` | Real drive and encoders with joystick, camera, D11 and bench voice services. No LiDAR, SLAM or Nav2. |
 | `make launch-bench` | Bench voice with camera, read-only visual questions and D11 feedback. Requires idle robot firmware |
 | `make launch` | Local voice, MCU drive, camera/LiDAR, controller and SLAM mapping |
 | `make launch-navigation` | Mapping mode plus Nav2 |
@@ -24,6 +25,32 @@ Ctrl-C stops services belonging to the selected Compose invocation. Bench leaves
 its external Whisper and GenieX services running. The shared lock rejects simultaneous
 robot/bench launches; all services have `restart: no`. Avoid `--profile '*' up`,
 which also selects setup and diagnostic services.
+
+## Drive commissioning without LiDAR
+
+Pair the controller before launch. Use the existing [bench voice endpoints](VOICE.md#try-it-on-the-bench) and robot
+firmware. Complete the [electrical checks](ACCEPTANCE.md) first. Keep motor
+power disconnected for voice, controller and hand-turned encoder checks.
+A controller paired after startup may need an operator relaunch for detection.
+
+```bash
+make launch-drive
+```
+
+This foreground command enables **both** motor channels and the normal
+`/cmd_vel` subscriber. Keep the unused driver disconnected for single-side tests.
+Voice motion tools are forced off. Other ROS publishers can still command motion.
+The voice node sends D11 feedback directly via Router while drive owns the MCU
+session. The bench LED relay stays off. Launch arguments are fixed and the
+exclusive lock is shared with the other modes. Use Ctrl-C in the launch terminal.
+
+In Foxglove check `/wheel_diagnostics` while turning the wheel by hand. Only the
+corresponding steps should change. Confirm `/joy` mapping and zero `/cmd_vel`
+on release before powered tests. The configured normal enable is button index 6
+and turbo is index 5. Verify both on this controller. No scan or map is expected.
+Use `make launch-bench` for motor-free camera operation when the MCU session is idle.
+The drive profile mounts the updated MCU adapter, launcher and senses launch file
+read-only. Rebuild for full robot mode to pick up the adapter changes.
 
 ## Connect Foxglove
 
