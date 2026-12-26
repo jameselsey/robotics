@@ -27,6 +27,17 @@ def launch_arguments(environ):
     if any(arg.startswith(("drive_params_file:=", "voice_params_file:=")) for arg in extra):
         raise ValueError("Select configuration through Compose; do not override safety selections")
     mode = environ.get("ROBOT_MODE", "robot")
+    if mode == "imu":
+        if extra:
+            raise ValueError("IMU preview arguments are fixed")
+        return [
+            "ros2",
+            "launch",
+            "bringup",
+            "imu.launch.py",
+            "imu_params_file:=/config/drive/imu.yaml",
+            f"foxglove_port:={defaults['foxglove_port']}",
+        ]
     if mode in {"bench", "drive"}:
         drive = mode == "drive"
         if extra:
@@ -65,14 +76,16 @@ def main():
     except BlockingIOError:
         sys.exit("Another robot launch owns the shared runtime lock")
     mode = os.environ.get("ROBOT_MODE", "robot")
-    if mode not in {"robot", "bench", "drive"}:
+    if mode not in {"robot", "bench", "drive", "imu"}:
         sys.exit(f"Unsupported ROBOT_MODE: {mode}")
-    if mode in {"robot", "drive"}:
+    if mode in {"robot", "drive", "imu"}:
         from drive_controller.mcu_backend import RouterTransport
 
         transport = RouterTransport()
         try:
-            check_mcu(transport)
+            state = check_mcu(transport)
+            if mode == "imu" and state.session:
+                sys.exit("IMU preview requires an idle MCU with no drive session")
         finally:
             transport.close()
     if mode in {"bench", "drive"}:

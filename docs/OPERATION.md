@@ -8,6 +8,7 @@ For voice-only use, use bench voice until [acceptance](ACCEPTANCE.md) is complet
 
 | Command | Runs |
 | --- | --- |
+| `make launch-imu` | [Tabletop IMU and Foxglove](IMU.md) with idle MCU and motor power disconnected |
 | `make launch-bench-audio` | Local voice, robot description and Foxglove without camera, Router or drive IO |
 | `make launch-drive` | Real drive and encoders with joystick, camera, D11 and bench voice services. No LiDAR, SLAM or Nav2. |
 | `make launch-bench` | Bench voice with camera, read-only visual questions and D11 feedback. Requires idle robot firmware |

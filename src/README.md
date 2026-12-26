@@ -3,7 +3,7 @@
 | Package | Responsibility | Build type |
 | --- | --- | --- |
 | `bringup` | Robot launch orchestration, Foxglove, SLAM, localization, Nav2, and health/pose helpers | `ament_cmake` |
-| `drive_controller` | `/cmd_vel` motor commands, measured encoder odometry, TF, wheel diagnostics, and calibration | `ament_python` |
+| `drive_controller` | `/cmd_vel` motor commands, measured encoder odometry, TF, wheel diagnostics, calibration and [tabletop IMU preview](../docs/IMU.md) | `ament_python` |
 | `joystick` | Xbox input, deadman teleoperation, and voice-session controls | `ament_cmake` |
 | `senses` | Local voice agent, audio feedback, camera launch, vision tools, room markers, and movement/navigation tools | `ament_python` |
 | `tank_description` | Robot URDF/Xacro and description resources | `ament_cmake` |

@@ -17,7 +17,7 @@ MAP_SAVE_TIMEOUT ?= 10.0
 ROOMS_CONFIG ?= /config/senses/rooms.yaml
 
 .PHONY: help prepare preflight config build build-docker test lint lint-code \
-	setup-models setup-tts inference launch launch-navigation launch-localized launch-drive launch-bench launch-bench-camera launch-bench-audio \
+	setup-models setup-tts inference launch launch-navigation launch-localized launch-drive launch-imu launch-bench launch-bench-camera launch-bench-audio \
 	status logs health shell save-map publish-room-markers navigation-log calibrate-angular \
 	build-rviz rviz firmware-build firmware-check firmware-upload
 
@@ -28,6 +28,7 @@ help:
 	@echo "firmware-build / firmware-check: compile STM32 firmware / verify the upload recipe"
 	@echo "firmware-upload DISCONNECTED_HARDWARE=1: explicitly flash with headers and motor power disconnected"
 	@echo "launch[-navigation|-localized]: foreground robot (requires provisioned MCU)"
+	@echo "launch-imu: stationary IMU and Foxglove preview without drive or inference"
 	@echo "launch-drive: bench voice and camera with real joystick, motors and encoders (no LiDAR)"
 	@echo "launch-bench: voice, read-only camera Q&A and Foxglove with D11 LED feedback and motors disabled"
 	@echo "launch-bench-audio: bench voice and Foxglove without a camera"
@@ -71,7 +72,8 @@ lint:
 
 # Internal test-image target; requires no host Python/ROS environment.
 RUFF ?= ruff
-LINT_FILES = src/senses/senses/voice_agent.py src/senses/senses/voice_config.py \
+LINT_FILES = src/drive_controller/drive_controller/imu*.py src/drive_controller/test/test_imu.py src/bringup/launch/imu.launch.py \
+	src/senses/senses/voice_agent.py src/senses/senses/voice_config.py \
 	src/senses/senses/voice_prompt.py src/senses/senses/activity_tracker.py src/senses/senses/conversation_session.py \
 	src/senses/senses/audio_devices.py src/senses/test/test_voice_config.py \
 	src/senses/test/test_conversation_session.py src/senses/launch \
@@ -105,6 +107,9 @@ launch-bench-camera: launch-bench
 launch-bench: prepare
 	python3 tools/preflight.py --mode bench-camera
 	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BENCH_CAMERA) --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
+
+launch-imu: prepare
+	$(COMPOSE) $(BASE) --profile imu up --abort-on-container-exit --exit-code-from ros-imu ros-imu
 
 launch-drive: prepare
 	python3 tools/preflight.py --mode drive
