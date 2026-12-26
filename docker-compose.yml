@@ -108,6 +108,26 @@ x-audio: &audio
     retries: 20
 
 services:
+  # Standalone sensor preview. No audio, inference, joystick or motor node.
+  ros-imu:
+    <<: *ros
+    # Select only with the imu profile.
+    profiles: [imu]
+    environment:
+      <<: *ros-env
+      # Fixed foreground launcher mode with shared lock and idle MCU gate.
+      ROBOT_MODE: imu
+    volumes:
+      # Share the exclusive launch lock and ROS logs with other modes.
+      - ./runtime/state:/state
+      # Read startup filter settings without allowing writes.
+      - ./src/drive_controller/config:/config/drive:ro
+      # Local Router Unix socket for idle status and IMU snapshots.
+      - type: bind
+        source: ${ROUTER_SOCKET:-/var/run/arduino-router.sock}
+        target: /var/run/arduino-router.sock
+        bind: {create_host_path: false}
+
   ros-bench: &bench
     <<: *ros
     profiles: [bench]

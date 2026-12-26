@@ -156,7 +156,8 @@ Starting any other sketch/App can replace this firmware; re-provision before rob
 use if protocol readiness fails.
 
 RPC names match exactly: `robot_begin`, `robot_state`, `robot_drive`, `robot_stop`,
-`robot_led`. Status has protocol version 1, random boot identity, session identity,
+`robot_led` and the optional [`robot_imu` preview](IMU.md). Status has protocol version 1,
+random boot identity, session identity,
 MCU clock, signed encoder counters and enable state. Begin always sets zero outputs.
 Commands carry boot/session identity, increasing sequence and an MCU-clock expiry
 no more than 250 ms ahead. Replayed, expired, wrong-owner and invalid duties are
@@ -181,9 +182,9 @@ PWM on this core. Two lights can share the D11 control signal through a
 suitably rated driver if they always dim together. Independent brightness
 requires a separate PWM solution.
 
-Reserve space for a future I²C IMU. Arduino's pinout shows SCL on PH11
+Reserve space for the [I²C IMU preview](IMU.md). Arduino's pinout shows SCL on PH11
 (D21) and SDA on PH12 (D20), while the pinned core lists PH11 as D20 and
-PH12 as D21. Verify the physical SCL/SDA nets, bus selection, pull-ups and
+PH12 as D21. The pinned Wire bus uses I2C4. Verify the physical nets, pull-ups and
 breakout supply before routing. Do not assume the classic UNO A4/A5 layout.
 Keep Qwiic accessible as an alternative. No IMU connection is accepted yet.
 

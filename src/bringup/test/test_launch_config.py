@@ -142,3 +142,21 @@ def test_foxglove_preserves_public_topics_and_bench_omits_robot_io():
     ):
         node = next(a for a in nodes if a.node_executable == executable)
         assert not node.condition.evaluate(context)
+
+
+def test_imu_preview_has_no_drive_or_navigation():
+    ld = description("bringup", "imu.launch.py")
+    context = defaults(ld, foxglove_port="9888")
+    nodes = [a for a in ld.entities if isinstance(a, Node)]
+    assert {n.node_executable for n in nodes} == {
+        "imu_preview",
+        "robot_state_publisher",
+        "joint_state_publisher",
+        "static_transform_publisher",
+        "foxglove_bridge",
+    }
+    bridge = next(n for n in nodes if n.node_package == "foxglove_bridge")
+    settings = parameters(bridge, context)[0]
+    assert settings["port"] == 9888
+    assert "imu/data" in settings["topic_whitelist"][0]
+    assert "clientPublish" not in settings["capabilities"]

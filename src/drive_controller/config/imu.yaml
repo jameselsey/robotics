@@ -1,0 +1,8 @@
+imu_preview:
+  ros__parameters:
+    # Router reads per second (10–50 Hz). Higher rates increase serial traffic.
+    poll_hz: 40.0
+    # Gravity correction gain in inverse seconds (0–5, excluding zero). Higher follows tilt faster.
+    tilt_gain: 2.0
+    # Consecutive still samples (10–500) before estimating gyro bias and setting yaw zero.
+    settle_samples: 60

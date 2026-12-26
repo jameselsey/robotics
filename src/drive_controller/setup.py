@@ -27,6 +27,7 @@ setup(
         "console_scripts": [
             "drive_controller = drive_controller.drive_controller_node:main",
             "calibrate_angular = drive_controller.angular_calibration:main",
+            "imu_preview = drive_controller.imu_node:main",
         ],
     },
 )

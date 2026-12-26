@@ -257,3 +257,22 @@ See [physical results](ACCEPTANCE.md#record-physical-results) and the
 [shield planning notes](VENTUNO_WIRING.md#future-jst-shield). Right drive,
 motor electrical margins, watchdog timing and loaded operation are pending.
 Next steps are secure harnesses and independent motor isolation for sensor tests.
+
+### IMU tabletop preview follow-up
+
+Implemented on `ventuno-imu-preview` above the drive review at `865eeaa`.
+The operator authorized a separate commit, push and draft PR against
+`ventuno-drive-commissioning`. Awaiting review and physical verification.
+
+[Tabletop procedure and data contract](IMU.md) cover the opt-in STM32 Wire
+reader, cached `robot_imu` Router call, ROS six-axis filter and exclusive
+Foxglove model preview. The preview requires idle firmware and has no drive or
+navigation process. Normal odometry, TF ownership and motor leases are unchanged.
+No firmware upload, robot launch, inference startup or motion test performed.
+Breakout identity, power, pull-ups, mounting, timing, drift and live Foxglove
+behavior remain pending. Navigation fusion is deferred until those are measured.
+
+Pinned VENTUNO compilation (114724 program bytes, 49880 global bytes) and
+`make firmware-check` passed. Rebuilt the ARM64 ROS and checks images.
+`make test` passed 117 package results, 31 deployment/native tests, production
+imports, launch parsing and Ruff. Compose and documentation checks passed.

@@ -94,3 +94,17 @@ def test_drive_closes_voice_gate(monkeypatch):
     context = LaunchContext()
     context.launch_configurations["enable_robot_io"] = "true"
     assert voice["parameters"][-1]["enable_robot_io"].evaluate(context) is False
+
+
+def test_imu_preview_is_standalone_and_fixed():
+    env = {"ROBOT_MODE": "imu", "FOXGLOVE_PORT": "9999"}
+    assert launcher().launch_arguments(env) == [
+        "ros2",
+        "launch",
+        "bringup",
+        "imu.launch.py",
+        "imu_params_file:=/config/drive/imu.yaml",
+        "foxglove_port:=9999",
+    ]
+    with pytest.raises(ValueError):
+        launcher().launch_arguments(dict(env, ROS_LAUNCH_ARGS="enable_robot_io:=true"))
