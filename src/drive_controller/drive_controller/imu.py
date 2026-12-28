@@ -32,9 +32,13 @@ def decode(payload):
 
 
 class Attitude:
-    def __init__(self, gain, settle_samples):
+    def __init__(self, gain, settle_samples, max_bias_dps, max_accel_std):
         if not 0 < gain <= 5 or not 10 <= settle_samples <= 500:
             raise ValueError("Invalid IMU gain or stationary sample count")
+        if not 0 < max_bias_dps <= 20 or not 0 < max_accel_std <= 0.5:
+            raise ValueError("Invalid IMU stationary thresholds")
+        self.max_bias = math.radians(max_bias_dps)
+        self.max_accel_std = max_accel_std
         self.gain = gain
         self.settle_samples = settle_samples
         self.reset()
@@ -56,14 +60,14 @@ class Attitude:
         self.identity, self.ticks = identity, ticks
         magnitude = np.linalg.norm(accel)
         if self.q is None:
-            if abs(magnitude - G) > 0.08 * G or np.linalg.norm(gyro) > math.radians(5):
+            if abs(magnitude - G) > 0.08 * G or np.linalg.norm(gyro) > self.max_bias:
                 self.stationary.clear()
                 return None
             self.stationary.append((accel, gyro))
             if len(self.stationary) < self.settle_samples:
                 return None
             window = np.array(self.stationary)
-            if np.any(window.std(axis=0) > [[0.15], [0.012]]):
+            if np.any(window.std(axis=0) > [[self.max_accel_std], [0.012]]):
                 self.stationary.clear()
                 return None
             (x, y, z), self.bias = window.mean(axis=0)

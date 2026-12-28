@@ -1,6 +1,9 @@
 """Evaluate launch arguments and parameters without executing any processes."""
 
 import importlib.util
+import json
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from launch import LaunchContext
@@ -160,3 +163,24 @@ def test_imu_preview_has_no_drive_or_navigation():
     assert settings["port"] == 9888
     assert "imu/data" in settings["topic_whitelist"][0]
     assert "clientPublish" not in settings["capabilities"]
+
+
+def test_imu_layout_renders_the_launched_model_in_the_stationary_frame():
+    layout = json.loads((ROOT / "bringup/config/imu-preview.json").read_text())
+    panel = layout["configById"][layout["layout"]]
+    assert panel["fixedFrame"] == panel["followTf"] == "imu_world"
+    assert panel["followMode"] == "follow-none"
+    assert not panel["scene"]["transforms"]["visible"]
+    model = panel["topics"]["/robot_description"]
+    assert model["visible"] and model["controlMode"] == "transforms"
+    assert model["displayMode"] == "visual"
+
+    ld = description("bringup", "imu.launch.py")
+    context = defaults(ld)
+    nodes = {n.node_package: n for n in ld.entities if isinstance(n, Node)}
+    params = parameters(nodes["robot_state_publisher"], context)[0]
+    robot = ET.fromstring(params["robot_description"])
+    assert robot.find("./link[@name='base_link']/visual") is not None
+    patterns = parameters(nodes["foxglove_bridge"], context)[0]["topic_whitelist"]
+    for topic in ("/tf", "/tf_static", "/robot_description"):
+        assert any(re.fullmatch(pattern, topic) for pattern in patterns)

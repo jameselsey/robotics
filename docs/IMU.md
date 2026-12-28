@@ -8,11 +8,51 @@ session and runs no motor controller. Stop any previous launch yourself first.
 
 ## Identify and connect the breakout
 
-The photographed PCB is marked MPU-92.65. The printing alone cannot identify
-the silicon or confirm a magnetometer. The sketch checks WHO_AM_I at register
-0x75 before configuration. It accepts 0x70 (MPU-6500), 0x71 (MPU-9250) and
-0x73 (MPU-9255) and uses only the three accelerometer and three gyro axes.
-See the [InvenSense register map](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-9250-Register-Map.pdf).
+The bench module marked MPU-92.65 returned `WHO_AM_I = 0x70` at register
+`0x75`, consistent with an MPU-6500. This ID is distinct from its I²C bus
+address. Firmware also accepts 0x71 (MPU-9250) and 0x73 (MPU-9255). It uses
+three accelerometer and three gyro axes. No magnetometer is required.
+
+### PCB wiring
+
+This table is for the **ten-pin breakout** in the photo. Viewed from the
+component side with the header across the top and the two mounting holes
+below, the rows run left to right. **NCS is the second pad from the left,
+between FSYNC and INT. Connect it to the VENTUNO Q 3.3 V pin.** This assumes
+a compatible 3.3 V I/O rail powered together with the module.
+
+| Breakout label | VENTUNO Q / carrier net | Design notes |
+| --- | --- | --- |
+| FSYNC | GND if not already grounded on the module | Unused synchronization input. Check the module strap. |
+| **NCS** | **VENTUNO Q 3.3 V power pin (3V3)** | Hold active-low chip select high for I²C. No GPIO or 5 V connection. Verify the module uses compatible 3.3 V logic. |
+| INT | Leave open | Firmware polls data-ready status over I²C. |
+| AD0 | GND | Selects 7-bit address `0x68`. Firmware also probes `0x69` for modules strapped high. |
+| ECL | Leave open | Auxiliary clock. |
+| EDA | Leave open | Auxiliary data. |
+| SDA | MCU digital header **SDA**, PH12 | STM32 I2C4 data, Arduino `Wire`. |
+| SCL | MCU digital header **SCL**, PH11 | STM32 I2C4 clock, Arduino `Wire`. |
+| GND | VENTUNO GND | Common logic ground. |
+| VCC | Breakout supply, verify before routing | Use 3V3 only if the module regulator and I/O rail support it. VCC is separate from the NCS strap. |
+
+Use the printed **SDA/SCL** nets. The [Arduino manual](https://docs.arduino.cc/tutorials/ventuno-q/user-manual/)
+labels PH12 as D20 and PH11 as D21. The pinned Zephyr 1.0.0 variant reverses
+those digital numbers, but its `Wire` device tree selects I2C4 on PH12/SDA
+and PH11/SCL. Verify continuity from header to footprint. A4/A5, Qwiic and
+EDA/ECL are different connections.
+
+**Before fabrication**, check the actual breakout's pad spacing, pin order,
+mounting holes, voltage regulator, logic rail and existing straps. Check
+the combined SDA/SCL pull-ups to 3.3 V before fitting additional resistors.
+Do not feed a powered NCS or bus into an unpowered sensor. Mark the VCC end
+and +X direction on the carrier. Orient +X forward, +Y left and +Z up for
+the current preview. The table specifies intended connections. Successful
+sensor reads do not establish electrical margins or the actual strap wiring.
+
+For a bare IC design, use the [TDK MPU-6500 product specification, sections 4.1–4.2](https://product.tdk.com/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/mpu-6500-datasheet2.pdf#page=19)
+for the package pinout, supply bypassing and application circuit. The chip's
+nCS connects to VDDIO. The breakout header order is not an IC footprint.
+
+### Provision and connect
 
 1. Build the updated ROS image with `make build`. Compile the sketch with
    `make firmware-build` and check it with `make firmware-check`. The motor PR
@@ -22,29 +62,49 @@ See the [InvenSense register map](https://invensense.tdk.com/wp-content/uploads/
    pull-up rail and polarity. The photo does **not** establish a safe VCC supply.
    Confirm 3.3 V bus logic and suitable pull-ups on both lines. Never expose
    the MCU signals to 5 V. Leave power disconnected until these checks pass.
-3. Use common GND and the module's primary SDA and SCL. Match **SDA to SDA
-   (PH12)** and **SCL to SCL (PH11)** on the MCU digital header. The pinned
-   Zephyr 1.0.0 device tree maps the first Wire bus to I2C4 on those nets,
-   consistent with the [Arduino manual](https://docs.arduino.cc/tutorials/ventuno-q/user-manual/).
-   Use the printed signal names and verify continuity given the
-   [digital numbering discrepancy](VENTUNO_WIRING.md#future-jst-shield).
-   A4/A5, Qwiic and EDA/ECL are different connections.
-4. Verify NCS is held high for I²C and AD0 has a defined level using the
-   module's own logic rail and strap provisions. AD0 low selects 0x68, high
-   selects 0x69. Use one module on a dedicated bus. INT and FSYNC are unused.
-   Align the printed +X forward, +Y left and +Z up for the model.
+3. Wire the module according to the [PCB wiring table](#pcb-wiring).
+   Confirm NCS is high and AD0 has a defined level before powering up.
 
 ## View and check motion
 
 From your SSH terminal run `make launch-imu`. Hold still until the log prints
 the chip ID and preview readiness. The first 60 stationary samples estimate
 gyro bias and set relative yaw zero, about 1.5 seconds at 40 Hz. A sustained
-slow turn during startup will bias this estimate.
+slow turn during startup will bias this estimate. If the chip ID appears but
+readiness does not, place the board on a steady surface. The filter waits for
+a full window below the gyro magnitude and acceleration noise limits in
+`imu.yaml`. Until then the bridge can advertise `/imu/data` without samples
+and the `imu_world` frame will be absent.
 
-Connect Foxglove to `ws://ventunoq.local:8765` (or your configured
-`FOXGLOVE_PORT`). In a 3D panel choose **imu_world** as the fixed display
-frame, keep the camera fixed in that frame and add the URDF from
-`/robot_description`. Choosing base_link as the camera frame hides the motion.
+### Show the moving tank
+
+Connect using **Foxglove WebSocket** at `ws://ventunoq.local:8765` (or your
+configured `FOXGLOVE_PORT`). In Foxglove's Layouts menu, import
+[imu-preview.json](../src/bringup/config/imu-preview.json) once and select it.
+On the VENTUNO the file is in `~/dev/robotics/src/bringup/config/`. From a
+laptop, copy it first by running this in your laptop terminal.
+
+```bash
+scp arduino@ventunoq.local:/home/arduino/dev/robotics/src/bringup/config/imu-preview.json .
+```
+
+The bridge supplies the model and transforms. Each Foxglove client chooses
+its own layout. You can switch layouts while the preview is running.
+The layout uses a fixed camera, a 10 cm grid and one visual URDF layer
+controlled by transforms. It hides the coordinate arrows.
+
+To adapt your existing 3D panel instead, set **Fixed frame** and **Display
+frame** to `imu_world`, choose **Follow mode → None**, hide **Transforms**,
+and enable **Topics → /robot_description** with transform control. If your
+client lacks that toggle, add a URDF layer sourced from that topic. Use a camera distance of about 0.85 m. Following the pose of
+`base_link` turns the camera with the tank and hides the rotation.
+
+The preview fuses gyro and accelerometer readings into one orientation.
+It rotates `base_link` relative to `imu_world`. The other robot links inherit
+that rotation from the URDF. The axes at `imu_link` and `base_link` overlap
+because the tabletop mount is assumed aligned. There is no translation.
+
+### Check the axes
 
 - Flat and still, look for about +9.81 m/s² on Z and near-zero angular velocity.
 - Raise the left edge. The model should roll left edge up. Raise the front

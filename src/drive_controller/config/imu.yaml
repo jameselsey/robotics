@@ -6,3 +6,7 @@ imu_preview:
     tilt_gain: 2.0
     # Consecutive still samples (10–500) before estimating gyro bias and setting yaw zero.
     settle_samples: 60
+    # Maximum startup gyro magnitude in degrees/s (0–20, excluding zero). Hold still to avoid absorbing slow turns.
+    max_bias_dps: 9.5
+    # Maximum per-axis acceleration standard deviation in m/s² (0–0.5, excluding zero). Reject noisier windows.
+    max_accel_std: 0.4

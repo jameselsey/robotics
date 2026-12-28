@@ -42,6 +42,8 @@ class Preview(Node):
         self.filter = Attitude(
             self.declare_parameter("tilt_gain", Parameter.Type.DOUBLE).value,
             self.declare_parameter("settle_samples", Parameter.Type.INTEGER).value,
+            self.declare_parameter("max_bias_dps", Parameter.Type.DOUBLE).value,
+            self.declare_parameter("max_accel_std", Parameter.Type.DOUBLE).value,
         )
         self.publisher = self.create_publisher(Imu, "/imu/data", 5)
         self.tf = TransformBroadcaster(self)
@@ -67,6 +69,11 @@ class Preview(Node):
         result = self.filter.update(sample)
         self.last = now
         if result is None:
+            if self.filter.q is None and not self.filter.stationary:
+                self.get_logger().warning(
+                    "Startup motion or noise exceeds IMU limits. Hold the board still.",
+                    throttle_duration_sec=5,
+                )
             return
         if not ready:
             self.get_logger().info("IMU preview ready. Yaw is relative and will drift.")

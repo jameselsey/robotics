@@ -276,3 +276,44 @@ Pinned VENTUNO compilation (114724 program bytes, 49880 global bytes) and
 `make firmware-check` passed. Rebuilt the ARM64 ROS and checks images.
 `make test` passed 117 package results, 31 deployment/native tests, production
 imports, launch parsing and Ruff. Compose and documentation checks passed.
+
+### IMU startup diagnosis — 2026-12-28
+
+Operator launch at 08:31 UTC reached chip ID 0x70 (consistent with MPU-6500).
+Foxglove accepted the LAN client. Separate localhost handshake failures were
+logged while the LAN connection stayed established. The local process is unknown.
+The preview never reported ready and no imu_world transform was observed.
+In 145 live snapshots gyro magnitude was 7.80–8.45 °/s and Z acceleration
+standard deviation was 0.29 m/s². Both exceeded the initial startup limits.
+
+Preview branch follow-up. Rebuilt the ROS image
+with configurable startup limits of 9.5 °/s and 0.4 m/s². Offline replay of
+the same capture produced zero orientations with the old limits and 86 with
+the new limits starting at sample 60. No live changes to launch, calibration
+or firmware. Operator relaunch, visual motion and drift checks remain pending.
+
+### Foxglove tabletop model follow-up — 2026-12-28
+
+After operator relaunch the preview reported ready. A three-second live check
+found all seven URDF links in TF and 120 matching IMU and imu_world → base_link
+rotations. The stationarity fix is now verified through ROS publication.
+The client showed frame axes. Added an [importable Foxglove layout](../src/bringup/config/imu-preview.json)
+with a fixed camera, visible robot description and hidden transform arrows.
+The running preview already serves the required topics. No relaunch required
+to import the layout. No changes to navigation or normal TF ownership.
+
+Isolated bringup installation, 14 launch and IMU tests, Ruff
+and guide checks passed. Foxglove rendering, physical axis directions and
+long-term drift still need operator confirmation.
+
+### PR 4 review and PCB handoff — 2026-12-28
+
+[PR #4](https://github.com/jameselsey/robotics/pull/4) includes the startup
+limits, Foxglove layout and [ten-pin breakout wiring](IMU.md#pcb-wiring)
+in the review follow-up commit. The proposed 3.3 V design straps NCS to
+the VENTUNO 3V3 pin. Verify breakout VCC, VDDIO, pull-ups, straps and
+footprint against the exact module before fabrication. Live data validates
+the sensor path only. Navigation fusion and driving remain out of scope.
+
+Final isolated ARM64 checks passed with 119 package results, 31 deployment
+and native tests, production imports, launch parsing and Ruff. Awaiting review.

@@ -1,0 +1,55 @@
+{
+  "layout": "3D!imuPreview",
+  "configById": {
+    "3D!imuPreview": {
+      "fixedFrame": "imu_world",
+      "followTf": "imu_world",
+      "followMode": "follow-none",
+      "cameraState": {
+        "perspective": true,
+        "distance": 0.85,
+        "phi": 62,
+        "thetaOffset": -42,
+        "targetOffset": [0, 0, 0.055],
+        "fovy": 40,
+        "near": 0.01,
+        "far": 100
+      },
+      "scene": {
+        "backgroundColor": "#17202b",
+        "transforms": { "visible": false, "showLabel": false }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true,
+          "controlMode": "transforms",
+          "displayMode": "visual",
+          "showAxis": false,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "/imu/data": { "visible": false }
+      },
+      "layers": {
+        "1bcc7063-3b3e-47b6-bd86-d6ca15b11457": {
+          "instanceId": "1bcc7063-3b3e-47b6-bd86-d6ca15b11457",
+          "layerId": "foxglove.Grid",
+          "label": "10 cm reference grid",
+          "visible": true,
+          "frameId": "imu_world",
+          "size": 2,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#40546a",
+          "position": [0, 0, -0.035],
+          "rotation": [0, 0, 0],
+          "drawBehind": true
+        }
+      }
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 }
+}

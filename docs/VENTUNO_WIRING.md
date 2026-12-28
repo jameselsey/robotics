@@ -1,6 +1,7 @@
-# VENTUNO motor, encoder and LED wiring
+# VENTUNO motor, encoder, LED and IMU wiring
 
-Use the table below as the single signal map for the robot firmware and shield.
+Use the signal map below and the [ten-pin IMU wiring table](IMU.md#pcb-wiring)
+for the robot firmware and shield.
 The Arduino labels and STM32 ports were checked against the sketch, the pinned
 Zephyr core and the official pinout. The operator observed D11 feedback, left
 motor rotation in both directions and left encoder counts on the bench.
@@ -49,8 +50,9 @@ they are not Raspberry Pi header numbers or BCM GPIO numbers.
 
 These pin/port/PWM assignments agree with the installed-in-isolation Arduino
 Zephyr **1.0.0** VENTUNO variant and its PWM GPIO list. D10 is deliberately unused:
-the PDF labels it PWM but the core's PWM GPIO list omits PB12. D20/D21 are unused
-because the core and PDF labels differ there. Left encoder interrupts produced counts. Maximum rate,
+the PDF labels it PWM but the core's PWM GPIO list omits PB12. Reserve the
+SDA/SCL pair for the IMU. See the [shield routing notes](#future-jst-shield)
+for the D20/D21 numbering discrepancy. Left encoder interrupts produced counts. Maximum rate,
 repeatability and right encoder operation still need testing.
 The four encoder inputs use distinct STM32 EXTI lines (11, 10, 0 and 6), avoiding
 same-line conflicts. D0/D1's UART roles are free because Router uses internal USB
@@ -182,11 +184,14 @@ PWM on this core. Two lights can share the D11 control signal through a
 suitably rated driver if they always dim together. Independent brightness
 requires a separate PWM solution.
 
-Reserve space for the [I²C IMU preview](IMU.md). Arduino's pinout shows SCL on PH11
+Route the [IMU breakout](IMU.md#pcb-wiring) to the MCU digital header.
+**NCS goes to the VENTUNO Q 3.3 V power pin** for the 3.3 V I²C design.
+Verify the breakout supply and I/O voltage separately. Arduino's pinout shows SCL on PH11
 (D21) and SDA on PH12 (D20), while the pinned core lists PH11 as D20 and
 PH12 as D21. The pinned Wire bus uses I2C4. Verify the physical nets, pull-ups and
 breakout supply before routing. Do not assume the classic UNO A4/A5 layout.
-Keep Qwiic accessible as an alternative. No IMU connection is accepted yet.
+Keep Qwiic accessible. The bench module reported ID 0x70 and streamed data
+on Wire. The custom PCB and electrical margins remain unverified.
 
 Plan for separate keyed, silkscreened connectors for left and right driver
 logic, left and right encoders, and the LED stage. Include ground at each

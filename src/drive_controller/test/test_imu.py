@@ -20,7 +20,12 @@ def test_units_bias_rollover_and_relative_turn():
     config = Path(__file__).resolve().parents[1] / "config/imu.yaml"
     params = yaml.safe_load(config.read_text())["imu_preview"]["ros__parameters"]
     period = int(1000 / params.pop("poll_hz"))
-    f = Attitude(params["tilt_gain"], params["settle_samples"])
+    f = Attitude(
+        params["tilt_gain"],
+        params["settle_samples"],
+        params["max_bias_dps"],
+        params["max_accel_std"],
+    )
     for i in range(params["settle_samples"]):
         result = f.update(sample((i - params["settle_samples"]) * period))
     q, rate = result
@@ -43,7 +48,7 @@ def test_units_bias_rollover_and_relative_turn():
 
 
 def test_tilt_converges_and_reboot_requires_new_stationary_window():
-    f = Attitude(2, 10)
+    f = Attitude(2, 10, 9.5, 0.4)
     for t in range(0, 500, 25):
         assert f.update(sample(t, (0, 0, 16384, 0, 0, 1310))) is None
     for t in range(500, 750, 25):
@@ -75,7 +80,7 @@ def test_unknown_chip_reports_the_observed_id():
 
 
 def test_preview_polls_only_cached_imu_and_suppresses_duplicate_and_missing_data():
-    node = Mock(last=None, filter=Attitude(2, 10))
+    node = Mock(last=None, filter=Attitude(2, 10, 9.5, 0.4))
     node.get_clock.return_value.now.return_value.to_msg.return_value = Time(sec=2)
     payloads = [json.dumps([1, 3, t, 0x70, 0, 0, 16384, 0, 0, 0]) for t in range(0, 250, 25)]
     node.transport.call.side_effect = [*payloads, payloads[-1], "null"]
@@ -84,3 +89,19 @@ def test_preview_polls_only_cached_imu_and_suppresses_duplicate_and_missing_data
     assert all(call.args == ("robot_imu",) for call in node.transport.call.call_args_list)
     node.publisher.publish.assert_called_once()
     node.tf.sendTransform.assert_called_once()
+
+
+def test_bench_bias_and_accel_noise_settle_but_motion_does_not():
+    config = Path(__file__).resolve().parents[1] / "config/imu.yaml"
+    params = yaml.safe_load(config.read_text())["imu_preview"]["ros__parameters"]
+    f = Attitude(2, 10, params["max_bias_dps"], params["max_accel_std"])
+    for i in range(30):
+        sign = (-1) ** i
+        # First two windows exceed the acceleration spread limit.
+        z = 16460 + sign * (900 if i < 20 else 490)
+        axes = (-550, -50, z, 360 + sign * 40, 998 - sign * 40, 72)
+        result = f.update(sample(i * 25, axes))
+        if i < 29:
+            assert result is None
+    _, rate = result
+    assert np.linalg.norm(rate) < math.radians(0.5)
