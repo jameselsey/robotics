@@ -12,6 +12,8 @@ from pathlib import Path
 def launch_arguments(environ):
     args = ["ros2", "launch", "bringup", "all.launch.py"]
     defaults = {
+        # Read filter settings from the same read-only mount as the preview.
+        "imu_params_file": "/config/drive/imu.yaml",
         "drive_params_file": "/config/drive/drive_controller.yaml",
         "voice_params_file": "/config/senses/voice_agent.yaml",
         "audio_device_name": environ.get("AUDIO_INPUT_NAME", "Brio"),
@@ -24,7 +26,10 @@ def launch_arguments(environ):
     extra = shlex.split(environ.get("ROS_LAUNCH_ARGS", ""))
     if any(":=" not in arg or arg.startswith("-") for arg in extra):
         raise ValueError("ROS_LAUNCH_ARGS must contain launch name:=value assignments")
-    if any(arg.startswith(("drive_params_file:=", "voice_params_file:=")) for arg in extra):
+    if any(
+        arg.startswith(("drive_params_file:=", "voice_params_file:=", "imu_params_file:="))
+        for arg in extra
+    ):
         raise ValueError("Select configuration through Compose; do not override safety selections")
     mode = environ.get("ROBOT_MODE", "robot")
     if mode == "imu":
@@ -49,6 +54,8 @@ def launch_arguments(environ):
             "hardware_backend:=mcu" if drive else "hardware_backend:=sim",
             "enable_robot_io:=true" if drive else "enable_robot_io:=false",
             "enable_joystick:=true" if drive else "enable_joystick:=false",
+            # Keep bench and drive commissioning independent of IMU hardware.
+            "enable_imu:=false",
             "enable_mapping:=false",
             "enable_navigation:=false",
             f"enable_camera:={bench_camera}",

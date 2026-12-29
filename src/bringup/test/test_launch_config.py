@@ -122,6 +122,7 @@ def test_foxglove_preserves_public_topics_and_bench_omits_robot_io():
         "/tf",
         "/tf_static",
         "/odom",
+        "/imu/data",
         "/scan",
         "/map",
         "/image_viz/compressed",
@@ -147,6 +148,19 @@ def test_foxglove_preserves_public_topics_and_bench_omits_robot_io():
         assert not node.condition.evaluate(context)
 
 
+def test_robot_imu_is_sensor_only_and_requires_real_io():
+    ld = description("bringup", "all.launch.py")
+    imu = next(a for a in ld.entities if isinstance(a, Node) and a.node_executable == "imu_preview")
+    context = defaults(ld, imu_params_file="/config/drive/imu.yaml")
+    assert imu.condition.evaluate(context)
+    path, options = parameters(imu, context)
+    assert str(path) == "/config/drive/imu.yaml"
+    assert options["preview_tf"] is False
+    for key in ("enable_robot_io", "enable_imu"):
+        assert not imu.condition.evaluate(defaults(ld, **{key: "false"}))
+    assert not imu.condition.evaluate(defaults(ld, hardware_backend="sim"))
+
+
 def test_imu_preview_has_no_drive_or_navigation():
     ld = description("bringup", "imu.launch.py")
     context = defaults(ld, foxglove_port="9888")
@@ -159,6 +173,8 @@ def test_imu_preview_has_no_drive_or_navigation():
         "foxglove_bridge",
     }
     bridge = next(n for n in nodes if n.node_package == "foxglove_bridge")
+    imu = next(n for n in nodes if n.node_executable == "imu_preview")
+    assert parameters(imu, context)[1]["preview_tf"] is True
     settings = parameters(bridge, context)[0]
     assert settings["port"] == 9888
     assert "imu/data" in settings["topic_whitelist"][0]

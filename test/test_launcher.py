@@ -23,6 +23,7 @@ def test_launch_arguments_preserve_mapping_and_audio_override():
         }
     )
     assert "audio_device_name:=USB Microphone" in result
+    assert "imu_params_file:=/config/drive/imu.yaml" in result
     assert "use_saved_map:=true" in result
     for value in ("--show-args", "voice_params_file:=/bad", "drive_params_file:=/bad"):
         with pytest.raises(ValueError):
@@ -34,6 +35,7 @@ def test_bench_forces_simulation_and_disables_robot_peripherals():
     for argument in (
         "hardware_backend:=sim",
         "enable_camera:=false",
+        "enable_imu:=false",
         "enable_lidar:=false",
         "enable_mapping:=false",
         "enable_navigation:=false",
@@ -42,7 +44,11 @@ def test_bench_forces_simulation_and_disables_robot_peripherals():
     ):
         assert argument in result
     camera = launcher().launch_arguments({"ROBOT_MODE": "bench", "BENCH_CAMERA_ENABLED": "true"})
-    assert {"enable_camera:=true", "vision_enabled:=true", "enable_robot_io:=false"} <= set(camera)
+    assert {
+        "enable_camera:=true",
+        "vision_enabled:=true",
+        "enable_robot_io:=false",
+    } <= set(camera)
     with pytest.raises(ValueError):
         launcher().launch_arguments(
             {"ROBOT_MODE": "bench", "ROS_LAUNCH_ARGS": "hardware_backend:=mcu"}
@@ -67,9 +73,14 @@ def test_drive_uses_real_wheels_and_camera_without_navigation():
     env = {"ROBOT_MODE": "drive"}
     args = dict(parse_launch_arguments(launcher().launch_arguments(env)[4:]))
     assert args["hardware_backend"] == "mcu"
-    for key in ("enable_robot_io", "enable_joystick", "enable_camera", "vision_enabled"):
+    for key in (
+        "enable_robot_io",
+        "enable_joystick",
+        "enable_camera",
+        "vision_enabled",
+    ):
         assert args[key] == "true"
-    for key in ("enable_lidar", "enable_mapping", "enable_navigation"):
+    for key in ("enable_lidar", "enable_mapping", "enable_navigation", "enable_imu"):
         assert args[key] == "false"
     with pytest.raises(ValueError):
         launcher().launch_arguments(dict(env, ROS_LAUNCH_ARGS="enable_navigation:=true"))

@@ -12,7 +12,7 @@ For voice-only use, use bench voice until [acceptance](ACCEPTANCE.md) is complet
 | `make launch-bench-audio` | Local voice, robot description and Foxglove without camera, Router or drive IO |
 | `make launch-drive` | Real drive and encoders with joystick, camera, D11 and bench voice services. No LiDAR, SLAM or Nav2. |
 | `make launch-bench` | Bench voice with camera, read-only visual questions and D11 feedback. Requires idle robot firmware |
-| `make launch` | Local voice, MCU drive, camera/LiDAR, controller and SLAM mapping |
+| `make launch` | Local voice, MCU drive, [IMU data](IMU.md#full-robot), camera/LiDAR, controller and SLAM mapping |
 | `make launch-navigation` | Mapping mode plus Nav2 |
 | `make launch-localized MAP_NAME=house` | Saved map, AMCL and Nav2; no online SLAM |
 

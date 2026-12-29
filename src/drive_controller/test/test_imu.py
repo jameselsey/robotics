@@ -8,7 +8,7 @@ import pytest
 import yaml
 from builtin_interfaces.msg import Time
 from drive_controller.imu import Attitude, G, decode
-from drive_controller.imu_node import Preview, messages
+from drive_controller.imu_node import ImuPublisher, messages
 from tf_transformations import euler_from_quaternion
 
 
@@ -79,16 +79,20 @@ def test_unknown_chip_reports_the_observed_id():
         decode('{"unsupported":104}')
 
 
-def test_preview_polls_only_cached_imu_and_suppresses_duplicate_and_missing_data():
+@pytest.mark.parametrize("preview", [True, False])
+def test_cached_imu_suppresses_duplicate_and_missing_data(preview):
     node = Mock(last=None, filter=Attitude(2, 10, 9.5, 0.4))
+    if not preview:
+        node.tf = None
     node.get_clock.return_value.now.return_value.to_msg.return_value = Time(sec=2)
     payloads = [json.dumps([1, 3, t, 0x70, 0, 0, 16384, 0, 0, 0]) for t in range(0, 250, 25)]
     node.transport.call.side_effect = [*payloads, payloads[-1], "null"]
     for _ in range(12):
-        Preview.poll(node)
+        ImuPublisher.poll(node)
     assert all(call.args == ("robot_imu",) for call in node.transport.call.call_args_list)
     node.publisher.publish.assert_called_once()
-    node.tf.sendTransform.assert_called_once()
+    if preview:
+        node.tf.sendTransform.assert_called_once()
 
 
 def test_bench_bias_and_accel_noise_settle_but_motion_does_not():

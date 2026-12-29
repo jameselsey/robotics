@@ -1,4 +1,20 @@
-# Tabletop IMU preview
+# Robot IMU and tabletop preview
+
+## Full robot
+
+`make launch`, `make launch-navigation` and `make launch-localized` publish
+`/imu/data` to ROS and Foxglove. Keep the board still until the log says
+`IMU ready`. In Foxglove, select `/imu/data` in Raw Messages or plot
+`/imu/data.angular_velocity.z` and check that timestamps advance.
+The node retains the name `imu_preview` for compatibility with the filter YAML.
+Use `make launch ARGS='enable_imu:=false'` to omit the sensor.
+
+The full robot publishes measurements in the sensor's own `imu_link` frame.
+Its mounting pose is unmeasured, so this mode adds no transform. Wheel
+odometry owns `odom → base_link`. The IMU does not change the model pose,
+SLAM or navigation. Bench and drive commissioning omit the IMU.
+
+## Tabletop IMU preview
 
 Use this mode to tilt the assembled robot or just the loose breakout and see
 the existing tank model move in Foxglove. **Disconnect motor power and keep
@@ -120,7 +136,7 @@ can be the last displayed transform. Check that timestamps are advancing.
 
 ## Data and limits
 
-Only the preview requests `robot_imu`. This additive RPC returns JSON
+Both full robot and preview request `robot_imu`. This additive RPC returns JSON
 `[1, boot, ticks_ms, chip_id, ax, ay, az, gx, gy, gz]` or `null` when unavailable.
 An unknown ID returns `{"unsupported":N}` and ends the preview with the ID in the log.
 The STM32 reads a data-ready burst, caches the latest sample and rejects data
@@ -128,12 +144,12 @@ older than 50 ms. It stops sampling after one second without requests.
 The sketch uses ±2 g and ±250 °/s. Move slowly to avoid clipping.
 
 Linux uses MCU time differences for quaternion integration and gravity for
-tilt correction. ROS receipt time stamps both `/imu/data` (sensor_msgs/Imu,
-imu_link, m/s² including gravity, rad/s and orientation) and the rotation-only
+tilt correction. ROS receipt time stamps `/imu/data` (sensor_msgs/Imu,
+imu_link, m/s² including gravity, rad/s and orientation) and, in preview only, the rotation-only
 `imu_world → base_link` transform. Gaps over 200 ms and MCU resets require a
 fresh stationary window. The preview assumes an identity base_link → imu_link
 mount. The normal odometry publisher is absent. [Filter settings](../src/drive_controller/config/imu.yaml)
-are mounted read-only and applied on the next preview launch.
+are mounted read-only and applied on the next launch.
 
 Yaw has no absolute reference. Covariance is unknown. This preview leaves
 wheel odometry, mapping and Nav2 untouched. Before fusion, measure the mount,

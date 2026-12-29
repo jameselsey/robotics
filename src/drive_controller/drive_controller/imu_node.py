@@ -1,4 +1,4 @@
-"""Exclusive tabletop preview. Never start alongside the odometry broadcaster."""
+"""Publish IMU samples, with an optional attitude transform for tabletop preview only."""
 
 import time
 
@@ -33,7 +33,7 @@ def messages(stamp, acceleration, orientation, rate):
     return msg, tf
 
 
-class Preview(Node):
+class ImuPublisher(Node):
     def __init__(self):
         super().__init__("imu_preview")
         hz = self.declare_parameter("poll_hz", Parameter.Type.DOUBLE).value
@@ -46,7 +46,9 @@ class Preview(Node):
             self.declare_parameter("max_accel_std", Parameter.Type.DOUBLE).value,
         )
         self.publisher = self.create_publisher(Imu, "/imu/data", 5)
-        self.tf = TransformBroadcaster(self)
+        # Only the standalone preview may own the transform into base_link.
+        preview = self.declare_parameter("preview_tf", False).value
+        self.tf = TransformBroadcaster(self) if preview else None
         self.last = None
         self.transport = RouterTransport()
         self.create_timer(1 / hz, self.poll)
@@ -60,7 +62,8 @@ class Preview(Node):
             self.last = None
         if sample is None or now - start > 0.1:
             self.get_logger().warning(
-                "Waiting for fresh MPU data. Check Wire and chip ID.", throttle_duration_sec=5
+                "Waiting for fresh MPU data. Check Wire and chip ID.",
+                throttle_duration_sec=5,
             )
             return
         if self.filter.identity != sample[0]:
@@ -76,15 +79,16 @@ class Preview(Node):
                 )
             return
         if not ready:
-            self.get_logger().info("IMU preview ready. Yaw is relative and will drift.")
+            self.get_logger().info("IMU ready. Yaw is relative and will drift.")
         msg, tf = messages(self.get_clock().now().to_msg(), sample[2], *result)
         self.publisher.publish(msg)
-        self.tf.sendTransform(tf)
+        if self.tf is not None:
+            self.tf.sendTransform(tf)
 
 
 def main():
     rclpy.init()
-    node = Preview()
+    node = ImuPublisher()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

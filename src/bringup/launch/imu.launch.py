@@ -22,7 +22,11 @@ def generate_launch_description():
             Node(
                 package="drive_controller",
                 executable="imu_preview",
-                parameters=[LaunchConfiguration("imu_params_file")],
+                parameters=[
+                    LaunchConfiguration("imu_params_file"),
+                    # True only here, where wheel odometry is absent.
+                    {"preview_tf": True},
+                ],
                 on_exit=Shutdown(reason="IMU preview exited"),
             ),
             Node(
