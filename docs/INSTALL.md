@@ -32,8 +32,8 @@ make test
 
 Use stable `/dev/serial/by-id/...` and camera device links when available. Group
 IDs in the example are board-specific. Set `AUDIO_INPUT_NAME=Brio` and choose the
-actual USB speaker name (`UACDemoV1.0` on this bench); blank output uses the system
-default for full robot launches. No secrets belong in `.env` or source YAML.
+actual USB speaker name (`UACDemoV1.0` on this bench); blank output selects that speaker
+with external inference and the system default with managed inference. No secrets belong in `.env` or source YAML.
 
 `prepare` creates project runtime directories and copies retained maps/wake models
 only when missing. It does not overwrite saved state or download large models.
@@ -58,7 +58,7 @@ GenieX uses `GENIEX_RUNTIME_DIR` and `GENIEX_CACHE_DIR`; its cache must contain 
 configured Qwen3-VL-4B model. Runtime binary validation is recorded in
 [docker/inference/geniex.sha256](../docker/inference/geniex.sha256).
 
-Bench mode can reuse the currently running Whisper and GenieX prototype services
+Default full robot and bench modes reuse the currently running Whisper and GenieX prototype services
 without switching accelerator stacks. Its Piper service uses the CPU. Follow [the voice guide](VOICE.md).
 Do not run two FastRPC inference stacks against the same accelerator.
 

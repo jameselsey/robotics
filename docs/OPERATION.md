@@ -16,14 +16,22 @@ For voice-only use, use bench voice until [acceptance](ACCEPTANCE.md) is complet
 | `make launch-navigation` | Mapping mode plus Nav2 |
 | `make launch-localized MAP_NAME=house` | Saved map, AMCL and Nav2; no online SLAM |
 
-Full robot launch starts its inference dependencies. It uses ports
-18085/18086/28181. Bench uses the same CPU Piper endpoint at 18086 and defaults
-to the existing Whisper and GenieX endpoints at 8085 and 18181. Before switching, stop the prototype from its owning terminal.
-Preflight rejects another stack using FastRPC. `make inference` is an optional
-foreground inference-only workflow; it starts no ROS nodes.
+Full robot launch, drive and bench reuse the board's existing Whisper and GenieX
+services on ports 8085 and 18181. Set `BENCH_SPEECH_URL` and
+`BENCH_GENIEX_BASE_URL` in `.env` to change those endpoints. Full robot preflight
+checks that GenieX lists `GENIEX_MODEL` (Qwen3-VL-4B-Instruct by default).
+The external overlay needs Docker Compose 2.24.4 or newer for `!override`.
+The robot starts CPU Piper on port 18086 and wake detection. Ctrl-C leaves
+the external services running.
 
-Ctrl-C stops services belonging to the selected Compose invocation. Bench leaves
-its external Whisper and GenieX services running. The shared lock rejects simultaneous
+For standalone operation, stop the other stack from its owning terminal first,
+prepare the [local models](INSTALL.md#prepare-local-models), then use
+`make launch ROBOT_INFERENCE=managed`. This starts project Whisper and GenieX
+on 18085 and 28181 and checks for FastRPC conflicts. The same option works
+with navigation and localized launches. `make inference` runs just the project
+inference services in the foreground.
+
+The shared lock rejects simultaneous
 robot/bench launches; all services have `restart: no`. Avoid `--profile '*' up`,
 which also selects setup and diagnostic services.
 

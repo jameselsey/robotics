@@ -5,6 +5,10 @@ export DOCKER_BUILDKIT ?= 1
 COMPOSE ?= docker compose
 BASE = -f docker-compose.yml
 HARDWARE = $(BASE) -f compose.hardware.yaml
+# external reuses board ASR and GenieX. managed starts the project accelerator services.
+ROBOT_INFERENCE ?= external
+# Apply the endpoint overlay only for external inference.
+ROBOT_COMPOSE = $(HARDWARE) $(if $(filter external,$(ROBOT_INFERENCE)),-f compose.external-voice.yaml)
 DRIVE = $(BASE) -f compose.drive.yaml
 BENCH_CAMERA = $(BASE) -f compose.bench.yaml -f compose.bench-camera.yaml
 ROS_SERVICE ?= ros
@@ -41,6 +45,7 @@ preflight:
 	python3 tools/preflight.py --mode build
 
 config:
+	$(COMPOSE) $(HARDWARE) -f compose.external-voice.yaml --profile robot config --quiet
 	$(COMPOSE) $(BASE) --profile '*' config --quiet
 	$(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench config --quiet
 	$(COMPOSE) $(DRIVE) --profile drive config --quiet
@@ -117,8 +122,8 @@ launch-drive: prepare
 	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(DRIVE) --profile drive up --abort-on-container-exit --exit-code-from ros-drive ros-drive
 
 launch:
-	python3 tools/preflight.py --mode robot
-	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(HARDWARE) --profile robot up --abort-on-container-exit --exit-code-from ros
+	python3 tools/preflight.py --mode robot --inference $(ROBOT_INFERENCE)
+	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(ROBOT_COMPOSE) --profile robot up --abort-on-container-exit --exit-code-from ros ros
 
 launch-navigation:
 	@$(MAKE) launch ARGS="enable_navigation:=true $(ARGS)"
