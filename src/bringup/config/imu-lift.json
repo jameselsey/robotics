@@ -1,0 +1,83 @@
+{
+  "layout": "3D!imuLift",
+  "configById": {
+    "3D!imuLift": {
+      "fixedFrame": "imu_reference",
+      "followTf": "imu_reference",
+      "followMode": "follow-none",
+      "cameraState": {
+        "perspective": true,
+        "distance": 1.18,
+        "phi": 62,
+        "thetaOffset": -42,
+        "targetOffset": [
+          0,
+          0,
+          0.09
+        ],
+        "fovy": 40,
+        "near": 0.01,
+        "far": 100
+      },
+      "scene": {
+        "backgroundColor": "#17202b",
+        "transforms": {
+          "visible": false,
+          "showLabel": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true,
+          "controlMode": "transforms",
+          "displayMode": "visual",
+          "showAxis": false,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "/imu/data": {
+          "visible": false
+        },
+        "/studio/imu_reference": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "1bcc7063-3b3e-47b6-bd86-d6ca15b11457": {
+          "instanceId": "1bcc7063-3b3e-47b6-bd86-d6ca15b11457",
+          "layerId": "foxglove.Grid",
+          "label": "10 cm reference grid",
+          "visible": true,
+          "frameId": "imu_reference",
+          "size": 2,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#40546a",
+          "position": [
+            0,
+            0,
+            -0.035
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "drawBehind": true
+        }
+      },
+      "title": "IMU lift"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "4a2d5471-5bea-477f-a09a-0d9b34db9634": {
+      "name": "Relative heading and lift gestures",
+      "sourceCode": "import { Input, Message } from \"./types.ts\";\n\nexport const inputs = [\"/imu/data\"];\nexport const output = \"/studio/imu_reference\";\n\n// Raised model offset in metres. This is a display cue, independent of lift distance.\nconst raised = 0.16;\n// Low-pass time constant in seconds to reject isolated shocks.\nconst smoothing = 0.045;\n// Minimum signed acceleration in m/s\u00b2 to begin a gesture.\nconst onset = 0.22;\n// Minimum peak speed change in m/s before accepting a gesture.\nconst impulse = 0.085;\n// Minimum travel proxy in metres to reject bumps that reverse immediately.\nconst travel = 0.035;\n// Maximum seconds between acceleration and braking.\nconst windowSec = 1.6;\n// Minimum fraction of the initial impulse that braking must cancel.\nconst braking = 0.45;\n// Seconds of quiet after motion before detecting the next gesture.\nconst rearm = 0.28;\n// Animation time constant in seconds for smooth up and down movement.\nconst ease = 0.11;\n\nlet last = 0, baseline = 0, filtered = 0, quiet = 0;\nlet phase = -1, start = 0, speed = 0, peak = 0, distance = 0;\nlet target = 0, height = 0;\n\nexport default function script(event: Input<\"/imu/data\">): Message<\"tf2_msgs/msg/TFMessage\"> {\n  const {header, orientation: {x, y, z, w}, linear_acceleration: a} = event.message;\n  const stamp = header.stamp as {sec: number, nanosec?: number, nsec?: number};\n  const t = stamp.sec + (stamp.nanosec ?? stamp.nsec ?? 0) * 1e-9;\n  const dt = t - last;\n  last = t;\n  const ux = 2*(x*z - w*y), uy = 2*(y*z + w*x), uz = 1 - 2*(x*x + y*y);\n  const vertical = ux*a.x + uy*a.y + uz*a.z;\n  if (dt <= 0 || dt > 0.2) {\n    // Discard incomplete gestures across data gaps, retaining the last confirmed pose.\n    baseline = vertical;\n    filtered = quiet = 0;\n    phase = -1;\n  } else {\n    filtered += (vertical - baseline - filtered) * (1 - Math.exp(-dt/smoothing));\n    const direction = target === 0 ? 1 : -1;\n    const accel = direction * filtered;\n    if (phase < 0) {\n      // Recover the resting bias after reconnects or a change in sensor angle.\n      baseline += dt * filtered;\n      quiet = Math.abs(filtered) < onset ? quiet + dt : 0;\n      if (quiet >= rearm) phase = 0;\n    }\n    if (phase === 0) {\n      if (accel > onset) {\n        phase = 1;\n        start = t;\n        speed = peak = distance = 0;\n      } else if (accel < -onset) {\n        // Never count the rebound from a wrong-direction push.\n        phase = -1;\n        quiet = 0;\n      } else {\n        baseline += dt * filtered;\n      }\n    }\n    if (phase === 1) {\n      speed += accel * dt;\n      peak = Math.max(peak, speed);\n      distance += Math.max(0, speed) * dt;\n      const stopped = accel < -onset && peak - speed >= braking * peak;\n      if (stopped && peak >= impulse && distance >= travel) {\n        target = direction === 1 ? raised : 0;\n        phase = -1;\n        quiet = 0;\n      } else if (t - start > windowSec || speed <= 0) {\n        phase = -1;\n        quiet = 0;\n      }\n    }\n    height += (target - height) * (1 - Math.exp(-dt/ease));\n  }\n  // The viewer looks from the child, so invert the complete rigid pose.\n  const translation = {x: -ux*height, y: -uy*height, z: -uz*height};\n  const rotation = {x: -x, y: -y, z: -z, w};\n  return {transforms: [{\n    header: {...header, frame_id: \"base_link\"},\n    child_frame_id: \"imu_reference\",\n    transform: {translation, rotation}\n  }]};\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  }
+}

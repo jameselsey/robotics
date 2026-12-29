@@ -317,3 +317,30 @@ the sensor path only. Navigation fusion and driving remain out of scope.
 
 Final isolated ARM64 checks passed with 119 package results, 31 deployment
 and native tests, production imports, launch parsing and Ruff. Awaiting review.
+
+### Full robot IMU integration — 2026-12-29
+
+Launch changes committed in `c3ea8ff` and IMU integration in `4a0c351` on
+`ventuno-imu-preview`. Awaiting review. Full MCU launch now exposes `/imu/data` in
+Foxglove alongside wheel odometry. Only the standalone preview broadcasts
+`imu_world → base_link`. Mount measurement and navigation fusion remain pending.
+Normal launch reuses the board Whisper and GenieX endpoints by default.
+See [operation](OPERATION.md) for the managed inference option.
+
+Board ARM64 build, Compose validation, robot preflight, documentation checks,
+121 package results, 32 deployment/native tests and Ruff passed. The isolated
+runtime image published 11 IMU messages from 70 simulated samples with no TF
+broadcaster. No firmware change in this follow-up.
+
+The operator launched the full stack. ROS reported chip ID 0x70 and
+published at approximately 40 Hz after settling. Foxglove rendered the model
+with live IMU data. The operator confirmed roll, pitch and relative heading.
+The first continuous lift estimate jumped during use. The [lift layout](IMU.md#lift-and-lower-with-relative-heading)
+instead shows two positions. Replay of 2,401 idle samples produced no false
+lifts. Simulated pickup and lowering passed except for a slow 6 cm lift.
+Physical acceptance of that gesture, driving under load and mounting alignment
+remain pending. A SLAM lifecycle bond timeout occurred during startup even
+though the node later reported active and a map was available.
+
+The final isolated ARM64 run with the three layouts and their regression
+test passed 122 package results, 32 deployment/native tests and Ruff.

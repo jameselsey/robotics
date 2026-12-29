@@ -14,6 +14,38 @@ Its mounting pose is unmeasured, so this mode adds no transform. Wheel
 odometry owns `odom → base_link`. The IMU does not change the model pose,
 SLAM or navigation. Bench and drive commissioning omit the IMU.
 
+### Live 3D tilt panel
+
+With the normal robot running, import [imu-tilt.json](../src/bringup/config/imu-tilt.json)
+as a separate Foxglove layout. The embedded script reads `/imu/data` and
+creates a display-only child frame `imu_level` under `base_link`. Looking
+from that frame shows the existing robot model tilting against a level grid.
+The script removes yaw drift and assumes aligned sensor and chassis axes.
+It sends nothing to ROS. Check the IMU message rate if the model freezes.
+
+### Lift and lower with relative heading
+
+For a stable view use [imu-lift.json](../src/bringup/config/imu-lift.json).
+Start at rest on a level surface. The script uses the full IMU orientation,
+including relative yaw. It watches for upward acceleration followed by braking,
+then smoothly raises the model 16 cm and holds it there. After a brief pause,
+a downward movement followed by braking returns the model to the grid.
+This is a two-position display. Small or very slow movements can be missed
+and large shocks can trigger a false change. Reopen the layout at rest to
+reset the initial position. The script runs only in Foxglove.
+
+### Relative turns and lift
+
+Import [imu-motion.json](../src/bringup/config/imu-motion.json) for full
+orientation. The model turns with the gyro's relative yaw, which drifts
+and has no magnetic north reference. Hold still for the first second
+after loading or reconnecting so the script can estimate gravity and bias.
+The script projects acceleration onto world up and integrates short movements.
+It limits displayed lift to ±25 cm, holds for three quiet seconds, then
+recentres. Slow lifts can be missed and bumps or off-axis turns can look
+like lift. This is a visual cue only. Use a separate reference sensor for
+true height. Like the tilt panel, it assumes aligned axes and runs in Foxglove.
+
 ## Tabletop IMU preview
 
 Use this mode to tilt the assembled robot or just the loose breakout and see

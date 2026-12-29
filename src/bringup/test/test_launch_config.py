@@ -200,3 +200,23 @@ def test_imu_layout_renders_the_launched_model_in_the_stationary_frame():
     patterns = parameters(nodes["foxglove_bridge"], context)[0]["topic_whitelist"]
     for topic in ("/tf", "/tf_static", "/robot_description"):
         assert any(re.fullmatch(pattern, topic) for pattern in patterns)
+
+
+def test_full_robot_imu_layouts_use_display_only_frames():
+    ld = description("bringup", "all.launch.py")
+    bridge = next(
+        a for a in ld.entities if isinstance(a, Node) and a.node_package == "foxglove_bridge"
+    )
+    patterns = parameters(bridge, defaults(ld))[0]["topic_whitelist"]
+    for name in ("tilt", "motion", "lift"):
+        layout = json.loads((ROOT / f"bringup/config/imu-{name}.json").read_text())
+        panel = layout["configById"][layout["layout"]]
+        frame = panel["fixedFrame"]
+        assert frame == panel["followTf"] == next(iter(panel["layers"].values()))["frameId"]
+        assert frame not in ("base_link", "odom", "map")
+        assert panel["topics"]["/robot_description"]["visible"]
+        assert panel["topics"][f"/studio/{frame}"]["visible"]
+        (script,) = layout["userNodes"].values()
+        assert f'child_frame_id: "{frame}"' in script["sourceCode"]
+        for topic in ("/imu/data", "/tf", "/tf_static", "/robot_description"):
+            assert any(re.fullmatch(pattern, topic) for pattern in patterns)
