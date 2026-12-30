@@ -25,7 +25,7 @@ Keep motor power disconnected until the electrical and hand-turned encoder check
 With motor power disconnected, confirm camera, Brio microphone, speaker, LiDAR
 and controller paths/names in `.env`. Run bench voice first; check audible replies,
 transcript logging and Foxglove voice panels. Follow the [camera bench check](CAMERA.md)
-for a spoken visual question. Bench leaves MCU and drive IO disabled.
+for a spoken visual question. Camera bench permits D11 LED feedback through the relay. Drive IO stays disabled.
 
 After wiring/electrical checks, launch the full robot with mapping/navigation
 disabled for initial inspection:
@@ -52,7 +52,7 @@ encoder count changes, forward movement has the intended sign after configured
 inversion, and counts return consistently for repeated rotations. Recheck counts
 per revolution: the retained Pi calibration is a starting point, not a VENTUNO
 measurement. In full robot mode, the acknowledgement and spoken reply should
-produce LED feedback through its driver. Bench disables LED IO. Never power the
+produce LED feedback through its driver. Audio-only bench skips LED IO. Never power the
 load directly from D11.
 
 ## 3. Wheels-raised motor and watchdog checks
@@ -110,7 +110,8 @@ Nav2 cancellation. The tool probe alone is not physical acceptance.
 | Stage | Date / observer | Result and measured evidence |
 | --- | --- | --- |
 | USB/Foxglove | Pending | |
-| Electrical/LED/encoders | Pending | |
+| Camera bench D11 feedback | Operator confirmed | LED followed the spoken reply through the MOSFET board |
+| Motor electrical checks and encoders | Pending | |
 | Wheels-raised motors/watchdogs | Pending | |
 | Power cycle/manual drive/calibration | Pending | |
 | Mapping/localization/Nav2 | Pending | |

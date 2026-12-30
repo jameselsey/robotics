@@ -19,6 +19,9 @@ flowchart LR
     ROS <--> Foxglove[Foxglove on your laptop]
 ```
 
+The diagram above shows full robot mode. In camera bench mode, the ROS
+container has no Router socket. Only the LED relay can reach Router.
+
 ## Where each part runs
 
 | Location | Responsibility |
@@ -48,6 +51,16 @@ Strands can dispatch registered tools after the structured-call probe. A camera
 question uses one fresh compressed ROS frame and the same local GenieX model for
 the image request. See [voice](VOICE.md) and [camera](CAMERA.md) for the tool gates
 and bench workflow.
+
+## How speech controls the bench LED
+
+The playback callback measures the RMS amplitude of each 20 ms audio chunk.
+The voice agent applies gain and smoothing from `voice_agent.yaml`, then sends
+one brightness byte every 50 ms over a local Unix datagram socket. The relay
+checks `robot_state` before each update and refuses active sessions, enabled
+motors, faults and incompatible firmware. It calls only `robot_state` and
+`robot_led`. The STM32 turns brightness into D11 PWM and clears it within
+about one second if updates stop. The audio-only bench skips this path.
 
 ## From a velocity command to a map
 

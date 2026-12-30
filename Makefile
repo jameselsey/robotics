@@ -27,7 +27,7 @@ help:
 	@echo "firmware-build / firmware-check: compile STM32 firmware / verify the upload recipe"
 	@echo "firmware-upload DISCONNECTED_HARDWARE=1: explicitly flash with headers and motor power disconnected"
 	@echo "launch[-navigation|-localized]: foreground robot (requires provisioned MCU)"
-	@echo "launch-bench: voice, read-only camera Q&A and Foxglove without robot I/O"
+	@echo "launch-bench: voice, read-only camera Q&A and Foxglove with D11 LED feedback and motors disabled"
 	@echo "launch-bench-audio: bench voice and Foxglove without a camera"
 	@echo "status/logs/health/shell: diagnostics; rviz: optional Linux GUI tool"
 

@@ -1,7 +1,7 @@
 # VENTUNO migration checkpoint
 
 The Raspberry Pi application has been migrated to containerized ROS 2 and local
-AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Physical integration remains pending because the MCU is unwired.**
+AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Bench D11 feedback passed. Motor and encoder integration remain pending.**
 For everyday use, start at the [documentation index](README.md).
 
 ## Review and commit state
@@ -37,7 +37,7 @@ For everyday use, start at the [documentation index](README.md).
   fail-closed local tool gate. Do not fabricate encoder motion in simulation.
 - Use `main`, one numbered phase at a time; stop for review at checkpoints. Update this
   record before pausing. Distinguish implementation, commit, fixture and physical evidence.
-- Nothing is connected to MCU headers. Do not reuse Pi BCM pins or UNO firmware targets.
+- The D11 LED circuit has been tested separately from the chassis. Do not reuse Pi BCM pins or UNO firmware targets.
   Do not change host services/permissions or prune unrelated packages/storage.
 
 See [architecture](ARCHITECTURE.md), [package ownership](../src/README.md) and
@@ -181,3 +181,20 @@ the corrected tests passed against the built image with the final tests mounted
 read-only. The board ran out of space during the build, then recovered 1.9 GiB
 of available storage after cleanup. A final combined build and test run is
 still pending. The operator confirmed bench voice and camera responses.
+
+## D11 bench feedback follow-up
+
+The Mac checkout at afbec1b and board at 939ae34 diverged after 5ca38e3.
+The standalone LED demo was pushed separately (2ea70f3). The original patch
+was unavailable. The replacement bench implementation is committed on the
+review branch and awaits review and merge.
+With headers disconnected and motors unpowered the operator authorized replacing
+the reported demo. Router initially lacked robot_state. After make firmware-check
+and make firmware-upload DISCONNECTED_HARDWARE=1, OpenOCD reported an adapter
+speed/reset warning but protocol 1 passed twice on the same boot with no session,
+fault or enabled output. This supersedes the previous firmware status.
+Camera bench uses an isolated brightness relay and read-only voice module mount.
+make config, bench-camera preflight, incremental Ruff and 41 isolated container
+tests passed. The operator ran make launch-bench and reported that D11 followed
+voice playback successfully on the first physical test. Motor acceptance remains
+pending. Normal build and bench launch leave STM32 firmware unchanged.

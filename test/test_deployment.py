@@ -40,9 +40,9 @@ def test_robot_is_foreground_and_devices_are_scoped():
     camera = yaml.safe_load((ROOT / "compose.bench-camera.yaml").read_text())["services"][
         "ros-bench"
     ]
-    assert camera["environment"] == {"BENCH_CAMERA_ENABLED": "true"}
+    assert camera["environment"]["BENCH_CAMERA_ENABLED"] == "true"
     assert camera["devices"] == ["${CAMERA_DEVICE:-/dev/video0}:/dev/video0"]
-    assert "volumes" not in camera
+    assert "arduino-router" not in str(camera["volumes"])
     assert len(hardware["ros"]["devices"]) == 4
     assert hardware["ros"]["volumes"][0]["bind"]["create_host_path"] is False
 

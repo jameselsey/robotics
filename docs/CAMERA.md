@@ -3,13 +3,13 @@
 The Brio webcam supplies video and the microphone. Full robot launch includes
 camera capture. Normal bench mode enables the camera. Use `make launch-bench-audio` for voice without it.
 
-On the unwired bench, run this from your VENTUNO SSH terminal:
+With motor power disconnected and the [robot firmware](VENTUNO_WIRING.md#firmware-and-safety-contract) installed, run this from your VENTUNO SSH terminal:
 
 ```bash
 CAMERA_DEVICE=/dev/video0 make launch-bench
 ```
 
-This adds the selected camera to the bench. Drive, Router, LiDAR, controller and
+This adds the selected camera to the bench. Only the LED relay has Router access. Drive, LiDAR, controller and
 navigation remain disabled. Set `CAMERA_DEVICE` to the actual capture device
 when it differs from `/dev/video0`.
 

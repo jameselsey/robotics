@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="520" viewBox="0 0 1410 520" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="670" viewBox="0 0 1410 670" role="img" aria-labelledby="title description">
 <title id="title">How R2 hears and answers</title>
-<desc id="description">The voice agent streams microphone audio to openWakeWord and then Whisper. It passes the transcript directly to Strands. Piper synthesizes the reply and the voice agent plays it. ROS topics report transcript and state separately.</desc>
+<desc id="description">The voice agent streams microphone audio to openWakeWord and then Whisper. It passes the transcript directly to Strands. Piper synthesizes the reply and the voice agent plays it. ROS topics report transcript and state separately. On the camera bench, playback brightness reaches D11 through the LED relay and Arduino Router.</desc>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#526980"/></marker></defs>
 <style>
 text {font-family:system-ui,sans-serif;fill:#142638}
@@ -9,7 +9,7 @@ text {font-family:system-ui,sans-serif;fill:#142638}
 .kicker {font-size:13px;font-weight:700;fill:#466785;letter-spacing:1px}
 .edge {stroke:#526980;stroke-width:2;marker-end:url(#arrow)}
 </style>
-<rect width="1410" height="520" rx="22" fill="#f4f8fc"/>
+<rect width="1410" height="670" rx="22" fill="#f4f8fc"/>
 <text x="32" y="55" font-size="32" font-weight="700">How R2 hears and answers</text>
 <text x="32" y="86" class="sub">The ROS voice node coordinates each turn. All models run on the VENTUNO Q.</text>
 
@@ -68,4 +68,25 @@ text {font-family:system-ui,sans-serif;fill:#142638}
 <text class="sub" x="962" y="390">Movement and navigation require the</text>
 <text class="sub" x="962" y="412">structured-call probe and tool gate.</text>
 <text x="32" y="493" class="sub">The transcript topic is for monitoring. The voice node sends the question to Strands and the reply to Piper directly.</text>
+<text class="kicker" x="32" y="533">CAMERA BENCH · SPEECH BRIGHTNESS</text>
+
+<rect x="32" y="550" width="242" height="86" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="title" x="46" y="584">Voice playback</text>
+<text class="sub" x="46" y="612">Measure audio level</text>
+<path class="edge" d="M274 593h30"/>
+<rect x="308" y="550" width="242" height="86" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="title" x="322" y="584">Unix socket</text>
+<text class="sub" x="322" y="612">One byte every 50 ms</text>
+<path class="edge" d="M550 593h30"/>
+<rect x="584" y="550" width="242" height="86" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="title" x="598" y="584">LED relay</text>
+<text class="sub" x="598" y="612">Check idle status</text>
+<path class="edge" d="M826 593h30"/>
+<rect x="860" y="550" width="242" height="86" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="title" x="874" y="584">Arduino Router</text>
+<text class="sub" x="874" y="612">Call robot_led</text>
+<path class="edge" d="M1102 593h30"/>
+<rect x="1136" y="550" width="242" height="86" rx="12" fill="#e4f3ed" stroke="#9bb2c9"/>
+<text class="title" x="1150" y="584">STM32</text>
+<text class="sub" x="1150" y="612">D11 PWM to MOSFET</text>
 </svg>

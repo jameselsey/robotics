@@ -4,7 +4,7 @@ R2 combines an Xbox-controlled tank chassis, camera, LiDAR, mapping, navigation
 and a Strands voice agent. The current version runs on **Arduino VENTUNO Q**:
 Linux runs ROS and local AI in containers; the STM32 handles motors, encoders and lights.
 
-**Current status:** local conversation is working on the bench, MCU firmware is
+**Current status:** local conversation and D11 speech feedback work on the bench, MCU firmware is
 provisioned, and isolated software checks pass. The VENTUNO is not yet wired to
 the chassis. Driving, navigation and full power-cycle acceptance remain pending.
 
@@ -31,7 +31,7 @@ make test
 ```
 
 Robot launches run in your SSH terminal so you retain Ctrl-C control. For voice
-alone, use `make launch-bench` with the existing inference services running; see
+alone, use `make launch-bench-audio`. For camera and D11 feedback, use `make launch-bench` with the existing inference services running; see
 the bench guide for endpoints and audio selection.
 
 ## Hardware and project history
