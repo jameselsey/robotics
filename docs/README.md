@@ -1,7 +1,7 @@
 # R2 documentation
 
 Start with [architecture](ARCHITECTURE.md), then follow installation, wiring and
-operation. **Software validation is complete; chassis wiring and physical
+operation. **Left drive has been bench tested. Full chassis wiring and physical
 acceptance are pending.** The [acceptance checklist](ACCEPTANCE.md) separates the two.
 
 ## Build and use the robot
@@ -11,6 +11,7 @@ acceptance are pending.** The [acceptance checklist](ACCEPTANCE.md) separates th
 | [Architecture](ARCHITECTURE.md) | Linux/MCU split, containers, ROS and AI data flow |
 | [Installation](INSTALL.md) | Host prerequisites, models and first build |
 | [VENTUNO wiring](VENTUNO_WIRING.md) | Header pins, electrical checks and firmware provisioning |
+| [IMU preview](IMU.md) | Six-axis tabletop test and Foxglove model orientation |
 | [Operation](OPERATION.md) | Foreground launch, Foxglove, logs and configuration |
 | [Voice](VOICE.md) | Wake word, local Strands agent, warmup, audio and tools |
 | [Acceptance](ACCEPTANCE.md) | Ordered checks before driving and navigation |

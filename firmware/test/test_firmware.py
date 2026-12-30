@@ -61,6 +61,22 @@ void irq_unlock(unsigned int) {}
 uint32_t sys_rand32_get() { return 42; }
 struct FakeBridge { void begin() {} template<class T> void provide(const char*,T) {} } Bridge;
 """)
+    (tmp_path / "Wire.h").write_text(r"""
+struct FakeWire {
+  uint8_t regs[256]={}, reg=0, addr=0;
+  int count=0, writes=0, starts=0;
+  bool short_read=false;
+  void begin() { ++starts; }
+  void beginTransmission(uint8_t a) { addr=a; count=0; }
+  void write(uint8_t v) {
+    if (count++==0) reg=v;
+    else { regs[reg]=v; ++writes; }
+  }
+  int endTransmission(bool=true) { return addr!=0x69; }
+  size_t requestFrom(uint8_t, size_t n) { return short_read ? n-1 : n; }
+  int read() { return regs[reg++]; }
+} Wire;
+""")
     source = tmp_path / "control.cpp"
     source.write_text(
         '#include "'
@@ -70,6 +86,19 @@ struct FakeBridge { void begin() {} template<class T> void provide(const char*,T
 int main() {
   setup();
   assert(!enabled && pins[L_EN]==0 && pins[R_EN]==0);
+  loop(); assert(!Wire.starts);
+  assert(robot_imu()=="null");
+  Wire.regs[0x75]=0x10; loop(); assert(!Wire.writes);
+  assert(robot_imu()=="{\"unsupported\":16}");
+  Wire.regs[0x75]=0x71;
+  Wire.regs[0x3a]=1; Wire.regs[0x3b]=0xff; Wire.regs[0x3c]=0xfe;
+  Wire.regs[0x3f]=0x40; Wire.regs[0x41]=0x55; Wire.regs[0x48]=131;
+  loop(); assert(robot_imu()=="[1,42,1000,113,-2,0,16384,0,0,131]");
+  Wire.regs[0x3a]=0; fake_ms+=51; loop(); assert(robot_imu()=="null");
+  Wire.short_read=true; loop(); assert(robot_imu()=="null");
+  fake_ms+=1001; loop(); assert(!imu::active);
+  assert(!enabled && !owner);
+  fake_ms=1000;
   robot_begin(7);
   assert(robot_drive(42,7,1,1250,0.5,-0.5));
   assert(enabled && pins[L_RPWM]>0 && pins[L_LPWM]==0);

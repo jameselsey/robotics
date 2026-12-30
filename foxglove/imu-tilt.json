@@ -1,0 +1,83 @@
+{
+  "layout": "3D!imuTilt",
+  "configById": {
+    "3D!imuTilt": {
+      "fixedFrame": "imu_level",
+      "followTf": "imu_level",
+      "followMode": "follow-none",
+      "cameraState": {
+        "perspective": true,
+        "distance": 0.85,
+        "phi": 62,
+        "thetaOffset": -42,
+        "targetOffset": [
+          0,
+          0,
+          0.055
+        ],
+        "fovy": 40,
+        "near": 0.01,
+        "far": 100
+      },
+      "scene": {
+        "backgroundColor": "#17202b",
+        "transforms": {
+          "visible": false,
+          "showLabel": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true,
+          "controlMode": "transforms",
+          "displayMode": "visual",
+          "showAxis": false,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "/imu/data": {
+          "visible": false
+        },
+        "/studio/imu_level": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "1bcc7063-3b3e-47b6-bd86-d6ca15b11457": {
+          "instanceId": "1bcc7063-3b3e-47b6-bd86-d6ca15b11457",
+          "layerId": "foxglove.Grid",
+          "label": "10 cm reference grid",
+          "visible": true,
+          "frameId": "imu_level",
+          "size": 2,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#40546a",
+          "position": [
+            0,
+            0,
+            -0.035
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "drawBehind": true
+        }
+      },
+      "title": "IMU tilt"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "4a2d5471-5bea-477f-a09a-0d9b34db9634": {
+      "name": "IMU level frame",
+      "sourceCode": "import { Input, Message } from \"./types.ts\";\n\nexport const inputs = [\"/imu/data\"];\nexport const output = \"/studio/imu_level\";\n\n// Express world up in the sensor axes. This removes drifting yaw.\nexport default function script(event: Input<\"/imu/data\">): Message<\"tf2_msgs/msg/TFMessage\"> {\n  const {header, orientation: {x, y, z, w}} = event.message;\n  const ux = 2 * (x*z - w*y);\n  const uy = 2 * (y*z + w*x);\n  const uz = 1 - 2 * (x*x + y*y);\n  // Shortest rotation from +Z to up, inverted by viewing from the child frame.\n  const n = Math.hypot(ux, uy, 1 + uz);\n  const rotation = n > 1e-8\n    ? {x: -uy/n, y: ux/n, z: 0, w: (1+uz)/n}\n    : {x: 1, y: 0, z: 0, w: 0};\n  return {transforms: [{\n    header: {...header, frame_id: \"base_link\"},\n    child_frame_id: \"imu_level\",\n    transform: {translation: {x: 0, y: 0, z: 0}, rotation}\n  }]};\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  }
+}

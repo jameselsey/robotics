@@ -1,0 +1,83 @@
+{
+  "layout": "3D!imuMotion",
+  "configById": {
+    "3D!imuMotion": {
+      "fixedFrame": "imu_reference",
+      "followTf": "imu_reference",
+      "followMode": "follow-none",
+      "cameraState": {
+        "perspective": true,
+        "distance": 1.18,
+        "phi": 62,
+        "thetaOffset": -42,
+        "targetOffset": [
+          0,
+          0,
+          0.09
+        ],
+        "fovy": 40,
+        "near": 0.01,
+        "far": 100
+      },
+      "scene": {
+        "backgroundColor": "#17202b",
+        "transforms": {
+          "visible": false,
+          "showLabel": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/robot_description": {
+          "visible": true,
+          "controlMode": "transforms",
+          "displayMode": "visual",
+          "showAxis": false,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "/imu/data": {
+          "visible": false
+        },
+        "/studio/imu_reference": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "1bcc7063-3b3e-47b6-bd86-d6ca15b11457": {
+          "instanceId": "1bcc7063-3b3e-47b6-bd86-d6ca15b11457",
+          "layerId": "foxglove.Grid",
+          "label": "10 cm reference grid",
+          "visible": true,
+          "frameId": "imu_reference",
+          "size": 2,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#40546a",
+          "position": [
+            0,
+            0,
+            -0.035
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "drawBehind": true
+        }
+      },
+      "title": "IMU motion"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "4a2d5471-5bea-477f-a09a-0d9b34db9634": {
+      "name": "Relative heading and estimated lift",
+      "sourceCode": "import { Input, Message } from \"./types.ts\";\n\nexport const inputs = [\"/imu/data\"];\nexport const output = \"/studio/imu_reference\";\n\n// Initial still window in seconds for the local gravity and accelerometer offset.\nconst settle = 1;\n// Minimum vertical acceleration in m/s\u00b2 for movement, above idle noise.\nconst threshold = 0.10;\n// Maximum visual displacement in metres in either direction.\nconst limit = 0.25;\n// Seconds of quiet readings before zeroing residual velocity.\nconst quietWindow = 0.24;\n// Seconds to hold a completed lift before gradually returning to centre.\nconst hold = 3;\n// Return time constant in seconds. No absolute height sensor is available.\nconst decay = 1.5;\n\nlet last = 0, start = 0, count = 0, baseline = 0;\nlet quiet = 0, velocity = 0, height = 0;\n\nexport default function script(event: Input<\"/imu/data\">): Message<\"tf2_msgs/msg/TFMessage\"> {\n  const {header, orientation: {x, y, z, w}, linear_acceleration: a} = event.message;\n  const t = event.receiveTime.sec + event.receiveTime.nsec * 1e-9;\n  const dt = t - last;\n  last = t;\n  // World up in body coordinates and acceleration along it.\n  const ux = 2*(x*z - w*y), uy = 2*(y*z + w*x), uz = 1 - 2*(x*x + y*y);\n  const vertical = ux*a.x + uy*a.y + uz*a.z;\n  if (!count || dt <= 0 || dt > 0.2) {\n    start = t;\n    count = quiet = velocity = height = 0;\n  }\n  if (t - start < settle) {\n    baseline += (vertical - baseline) / ++count;\n  } else {\n    const residual = vertical - baseline;\n    const still = Math.abs(residual) < threshold;\n    quiet = still ? quiet + dt : 0;\n    if (quiet > quietWindow) {\n      velocity = 0;\n      baseline += dt * residual;\n      if (quiet > hold) height *= Math.exp(-dt / decay);\n    } else {\n      const next = velocity + (still ? 0 : residual) * dt;\n      height = Math.max(-limit, Math.min(limit, height + (velocity + next) * dt / 2));\n      velocity = next;\n    }\n  }\n  // The viewer looks from the child, so invert the complete rigid pose.\n  const translation = {x: -ux*height, y: -uy*height, z: -uz*height};\n  const rotation = {x: -x, y: -y, z: -z, w};\n  return {transforms: [{\n    header: {...header, frame_id: \"base_link\"},\n    child_frame_id: \"imu_reference\",\n    transform: {translation, rotation}\n  }]};\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  }
+}

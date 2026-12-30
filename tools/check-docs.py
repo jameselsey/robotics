@@ -24,6 +24,7 @@ def heading_anchors(text):
 
 def check():
     files = [ROOT / "README.md", ROOT / "src/README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    files.append(ROOT / "foxglove/README.md")
     errors = []
     checked = 0
     for source in files:

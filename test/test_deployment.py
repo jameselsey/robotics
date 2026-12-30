@@ -57,3 +57,27 @@ def test_vendor_and_python_dependencies_are_locked():
     assert all("==" in line and "--hash=sha256:" in line for line in packages)
     ignore = (ROOT / ".dockerignore").read_text().splitlines()
     assert {".git", ".aws", ".env", "runtime", "ros_venv"}.issubset(ignore)
+
+
+def test_drive_inherits_bench_endpoints_and_scopes_devices():
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    drive = services["ros-drive"]
+    assert drive["profiles"] == ["drive"]
+    assert drive["environment"] == dict(services["ros-bench"]["environment"], ROBOT_MODE="drive")
+    assert set(drive["depends_on"]) == {"tts", "openwakeword"}
+    overlay = yaml.safe_load((ROOT / "compose.drive.yaml").read_text())["services"]["ros-drive"]
+    targets = {v["target"] for v in overlay["volumes"] if isinstance(v, dict)}
+    assert targets == {"/dev/input", "/var/run/arduino-router.sock"}
+    assert all("ttyUSB" not in item for item in overlay["devices"])
+
+
+def test_imu_preview_needs_only_router_and_local_state():
+    service = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]["ros-imu"]
+    assert service["profiles"] == ["imu"]
+    assert service["environment"]["ROBOT_MODE"] == "imu"
+    assert "devices" not in service and "depends_on" not in service
+    assert "./runtime/state:/state" in service["volumes"]
+    assert "./src/drive_controller/config:/config/drive:ro" in service["volumes"]
+    sockets = [v for v in service["volumes"] if isinstance(v, dict)]
+    assert len(sockets) == 1 and sockets[0]["target"] == "/var/run/arduino-router.sock"
+    assert not sockets[0]["bind"]["create_host_path"]

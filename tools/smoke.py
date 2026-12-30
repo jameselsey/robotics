@@ -20,6 +20,7 @@ for module in (
     "senses.room_markers",
     "drive_controller.drive_controller_node",
     "drive_controller.angular_calibration",
+    "drive_controller.imu_node",
     "pyaudio",
     "openai",
     "websockets",
@@ -37,6 +38,12 @@ subprocess.run(
     check=True,
     stdout=subprocess.DEVNULL,
 )
+subprocess.run(
+    ["ros2", "launch", "bringup", "imu.launch.py", "--show-args"],
+    check=True,
+    stdout=subprocess.DEVNULL,
+)
+assert (Path(get_package_share_directory("drive_controller")) / "config/imu.yaml").is_file()
 print("Production imports, installed resources and launch arguments pass.")
 
 # Exercise actual Strands decorator schemas rather than the unit suite's stubs.

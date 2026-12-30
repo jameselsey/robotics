@@ -71,12 +71,12 @@ Keep separate backups of state and maps.
 
 ROS uses host networking for DDS and Foxglove. Inference ports are published only
 on loopback: ASR 18085, TTS 18086, GenieX 28181 and wake word 10400 by default.
-Bench uses existing external endpoints; see [voice](VOICE.md).
+Full robot and bench default to existing ASR and GenieX endpoints (8085 and 18181); see [voice](VOICE.md).
 
 API health means liveness. Bench performs real warmup before ROS; the full robot
 currently does not perform that warmup. Local tools require a real structured-call
 probe. No automatic restart policy is used, and the shared lock prevents competing
-robot/bench launches. Preflight rejects another FastRPC inference stack.
+robot/bench launches. Managed inference preflight rejects another FastRPC inference stack.
 
 ## Updating dependencies
 

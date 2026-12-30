@@ -55,6 +55,38 @@ def counter_delta(current, previous):
     return (current - previous + 2**31) % 2**32 - 2**31
 
 
+def _encode_mcu_request(payload):
+    """Keep STM32 uint32 arguments unsigned across Arduino Router re-encoding."""
+    import msgpack
+
+    request = msgpack.unpackb(payload, raw=False)
+    if len(request) != 4 or request[0] != 0:
+        return payload
+    kind, ident, method, args = request
+    # Firmware signatures have a uint32 prefix followed by optional doubles.
+    count = {"robot_begin": 1, "robot_drive": 4, "robot_stop": 2}.get(method)
+    if count is None:
+        return payload
+    if len(args) < count or any(
+        type(v) is not int or not 0 <= v <= 0xFFFFFFFF for v in args[:count]
+    ):
+        raise ValueError("Invalid MCU unsigned argument")
+    # Positive fixints (0..127) become signed int8 on the serial link.
+    # Explicit MessagePack uint32 preserves the type even at clock rollover.
+    packer = msgpack.Packer()
+    return b"".join(
+        [
+            packer.pack_array_header(4),
+            packer.pack(kind),
+            packer.pack(ident),
+            packer.pack(method),
+            packer.pack_array_header(len(args)),
+            *(b"\xce" + v.to_bytes(4, "big") for v in args[:count]),
+            *(packer.pack(v) for v in args[count:]),
+        ]
+    )
+
+
 class RouterTransport:
     def __init__(self):
         from drive_controller.router_bridge.bridge import _ClientServer
@@ -87,7 +119,7 @@ class RouterTransport:
                     raise ConnectionError("Router connection unavailable; no automatic reconnect")
                 deadline = time.monotonic() + 0.15
                 with self._conn_lock:
-                    pending = memoryview(payload)
+                    pending = memoryview(_encode_mcu_request(payload))
                     while pending:
                         remaining = deadline - time.monotonic()
                         if remaining <= 0 or not select.select([], [self._conn], [], remaining)[1]:
@@ -178,11 +210,16 @@ class McuBackend:
             self.stop()
             raise ConnectionError("No fresh MCU clock for command deadline")
         self.seq += 1
-        deadline = (self.snapshot.ticks_ms + int(elapsed * 1000) + LEASE_MS) & 0xFFFFFFFF
         try:
-            ok = self.transport.call(
-                "robot_drive", self.snapshot.boot, self.session, self.seq, deadline, left, right
-            )
+            # A zero-duty drive still leases the outputs. On deadman release,
+            # stop explicitly so idle time cannot expire the current session.
+            if left == 0 and right == 0:
+                ok = self.transport.call("robot_stop", self.session, self.seq)
+            else:
+                deadline = (self.snapshot.ticks_ms + int(elapsed * 1000) + LEASE_MS) & 0xFFFFFFFF
+                ok = self.transport.call(
+                    "robot_drive", self.snapshot.boot, self.session, self.seq, deadline, left, right
+                )
             if ok is not True:
                 raise ConnectionError("MCU rejected motor command")
         except Exception:

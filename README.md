@@ -5,8 +5,8 @@ and a Strands voice agent. The current version runs on **Arduino VENTUNO Q**:
 Linux runs ROS and local AI in containers; the STM32 handles motors, encoders and lights.
 
 **Current status:** local conversation and D11 speech feedback work on the bench, MCU firmware is
-provisioned, and isolated software checks pass. The VENTUNO is not yet wired to
-the chassis. Driving, navigation and full power-cycle acceptance remain pending.
+provisioned, and isolated software checks pass. The left motor turned in both directions on the bench.
+The encoder connection needs attention. See [acceptance](docs/ACCEPTANCE.md) for remaining checks.
 
 ![R2 on the original Raspberry Pi chassis](img/r2.jpg)
 

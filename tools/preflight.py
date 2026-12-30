@@ -12,18 +12,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check(mode):
+def check(mode, inference="external"):
+    external = mode == "robot" and inference == "external"
+    drive = mode == "drive"
     camera_preview = mode == "bench-camera"
-    if camera_preview:
+    if camera_preview or drive:
         mode = "bench"
     args = ["docker", "compose", "-f", str(ROOT / "docker-compose.yml")]
     if mode == "robot":
         args += ["-f", str(ROOT / "compose.hardware.yaml")]
+        if external:
+            args += ["-f", str(ROOT / "compose.external-voice.yaml")]
     if mode == "bench":
-        args += ["-f", str(ROOT / "compose.bench.yaml")]
-        if camera_preview:
+        if not drive:
+            args += ["-f", str(ROOT / "compose.bench.yaml")]
+        if drive:
+            args += ["-f", str(ROOT / "compose.drive.yaml")]
+        elif camera_preview:
             args += ["-f", str(ROOT / "compose.bench-camera.yaml")]
-    args += ["--profile", "bench" if mode == "bench" else "*", "config", "--format", "json"]
+    profile = "drive" if drive else "bench" if mode == "bench" else "*"
+    args += ["--profile", profile, "config", "--format", "json"]
     config = json.loads(subprocess.check_output(args, cwd=ROOT, text=True))
     errors = []
     for name, service in config["services"].items():
@@ -38,11 +46,13 @@ def check(mode):
             f"Free disk: {available / 2**30:.1f} GiB; allow at least 8 GiB for an uncached build."
         )
         return errors
-    selected = ["speech", "tts", "geniex", "openwakeword"]
-    if mode == "robot":
-        selected.append("ros")
-    if mode == "bench":
-        selected = ["ros-bench", "openwakeword", "tts"]
+    shared = mode == "bench" or external
+    selected = ["openwakeword", "tts"]
+    if not shared:
+        selected.extend(["speech", "geniex"])
+    if mode in {"robot", "bench"}:
+        service_name = {"robot": "ros", "bench": "ros-drive" if drive else "ros-bench"}[mode]
+        selected.append(service_name)
     for name in selected:
         service = config["services"][name]
         for volume in service.get("volumes", []):
@@ -69,13 +79,13 @@ def check(mode):
         if actual != expected:
             errors.append(f"tts: checksum mismatch for {model_file}; run make setup-tts")
 
-    if mode != "bench":
+    if not shared:
         speech_mounts = config["services"]["speech"]["volumes"]
         source = Path(
             next(v["source"] for v in speech_mounts if v["target"] == "/mnt/work/models/asr")
         )
         if not list(source.glob("**/*.bin")):
-            errors.append(f"speech: model binaries missing under {source}; run model setup")
+            errors.append(f"speech: model binaries missing under {source}; run make setup-models")
         if list(source.glob("**/.download")):
             errors.append(f"speech: incomplete model download under {source}")
         mounts = config["services"]["geniex"]["volumes"]
@@ -91,7 +101,6 @@ def check(mode):
                 )
         else:
             errors.append(f"GenieX executable missing: {binary}")
-    if mode != "bench":
         running = subprocess.check_output(["docker", "ps", "-q"], text=True).split()
         if running:
             containers = json.loads(
@@ -108,10 +117,10 @@ def check(mode):
                     )
     if mode == "robot":
         print("Runtime startup will require the robot MCU firmware and exclusive launch lock.")
-    if mode == "bench":
+    if shared:
         import urllib.request
 
-        env = config["services"]["ros-bench"]["environment"]
+        env = config["services"][service_name]["environment"]
         endpoints = [
             ("SPEECH_URL", "/audio-analytics/v1/api/health"),
             ("GENIEX_BASE_URL", "/models"),
@@ -123,19 +132,31 @@ def check(mode):
             url = env[key].rstrip("/") + suffix
             try:
                 with urllib.request.urlopen(url, timeout=3) as response:
-                    response.read(1024)
+                    if external and key == "GENIEX_BASE_URL":
+                        models = json.load(response)["data"]
+                        model = env["GENIEX_MODEL"]
+                        if not any(
+                            item["id"] == model or item["id"].startswith(model + ":")
+                            for item in models
+                        ):
+                            errors.append(f"GenieX does not list configured model {model}")
+                    else:
+                        response.read(1024)
             except Exception as exc:
-                errors.append(f"Bench inference unavailable at {url}: {exc}")
+                errors.append(f"External inference unavailable at {url}: {exc}")
     return errors
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--mode", choices=("build", "local", "robot", "bench", "bench-camera"), default="build"
+        "--mode",
+        choices=("build", "local", "robot", "bench", "bench-camera", "drive"),
+        default="build",
     )
+    parser.add_argument("--inference", choices=("external", "managed"), default="external")
     options = parser.parse_args()
-    failures = check(options.mode)
+    failures = check(options.mode, options.inference)
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:

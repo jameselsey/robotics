@@ -3,7 +3,7 @@
 <g font-family="system-ui, sans-serif">
 <rect x="0" y="0" width="1000" height="735" rx="18" fill="#f5f8fc" stroke="none"/>
 <text x="26" y="45" fill="#12253b" font-size="30" font-weight="700" text-anchor="start">Ventuno Q robot jumper wiring</text>
-<text x="26" y="75" fill="#425c74" font-size="17" font-weight="500" text-anchor="start">STM32 shield sockets on the left  •  One line per signal jumper</text>
+<text x="26" y="75" fill="#425c74" font-size="17" font-weight="500" text-anchor="start">Logical signals only  •  Verify levels and connector orientation before routing</text>
 <text x="74" y="116" fill="#007c72" font-size="15" font-weight="700" text-anchor="start">VENTUNO Q</text>
 <text x="430" y="116" fill="#007c72" font-size="15" font-weight="700" text-anchor="start">DEVICE INPUT / OUTPUT</text>
 <rect x="26" y="134" width="948" height="100" rx="8" fill="#ffffff" stroke="#cfdae5"/>
@@ -79,6 +79,6 @@
 <rect x="26" y="605" width="948" height="111" rx="8" fill="#e9f3fc" stroke="#aac5df"/>
 <text x="42" y="626" fill="#1859a6" font-size="15" font-weight="700" text-anchor="start">Join Ventuno GND to both driver logic grounds and both encoder grounds.</text>
 <text x="42" y="647" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Add level translation on driver inputs if required. Verify default-low enable pull-downs.</text>
-<text x="42" y="668" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Feed driver logic VCC and encoder VCC from their verified supplies.</text>
-<text x="42" y="689" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Wire motor power and leads to the driver screw terminals. Use the LED stage supply for the LED.</text>
+<text x="42" y="668" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Leave R_IS and L_IS open on both drivers. Verify driver and encoder supplies separately.</text>
+<text x="42" y="689" fill="#425c74" font-size="14" font-weight="500" text-anchor="start">Keep motor power off the shield. Provide an independent motor disconnect for encoder tests.</text>
 </g></svg>

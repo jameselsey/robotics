@@ -1,0 +1,38 @@
+services:
+  # Commission real wheel IO using the bench speech endpoints and CPU Piper.
+  ros-drive:
+    devices:
+      # Microphone and speaker devices for bench voice.
+      - ${AUDIO_DEVICE_DIR:-/dev/snd}:/dev/snd
+      # Capture device for read-only visual questions.
+      - ${CAMERA_DEVICE:-/dev/video0}:/dev/video0
+    group_add:
+      # ALSA device group ID.
+      - "${AUDIO_GID:-29}"
+      # Camera device group ID.
+      - "${VIDEO_GID:-44}"
+      # Controller event device group ID.
+      - "${INPUT_GID:-996}"
+      # Router socket group ID.
+      - "${ROUTER_GID:-0}"
+    device_cgroup_rules:
+      # Linux input major 13 permits controller events after hotplug.
+      - "c 13:* rw"
+    volumes:
+      # Expose new controller event nodes without restarting the voice session.
+      - type: bind
+        source: ${INPUT_DEVICE_DIR:-/dev/input}
+        target: /dev/input
+        read_only: true
+        bind: {create_host_path: false}
+      # Real drive, encoders and D11 use the same host Router service.
+      - type: bind
+        source: ${ROUTER_SOCKET:-/var/run/arduino-router.sock}
+        target: /var/run/arduino-router.sock
+        bind: {create_host_path: false}
+      # Load the unsigned Router encoding fix on the existing Jazzy image.
+      - ./src/drive_controller/drive_controller/mcu_backend.py:/opt/robot/install/lib/python3.12/site-packages/drive_controller/mcu_backend.py:ro
+      # Use the drive-aware launcher with the existing Jazzy image.
+      - ./docker/ros/robot-start.py:/opt/robot/bin/robot-start.py:ro
+      # Force the voice tool gate closed even when drive IO is enabled.
+      - ./src/senses/launch/senses.launch.py:/opt/robot/install/share/senses/launch/senses.launch.py:ro

@@ -2,10 +2,19 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, TimerAction
+from launch.actions import (
+    DeclareLaunchArgument,
+    GroupAction,
+    IncludeLaunchDescription,
+    TimerAction,
+)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import (
+    AndSubstitution,
+    EqualsSubstitution,
+    LaunchConfiguration,
+)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -73,6 +82,8 @@ def generate_launch_description():
                     r"^(.*/)?map$",
                     r"^(.*/)?joy$",
                     r"^(.*/)?odom$",
+                    # Expose the six-axis sensor stream to Foxglove.
+                    r"^(.*/)?imu/data$",
                     r"^(.*/)?robot_description$",
                     r"^(.*/)?scan$",
                     r"^(.*/)?speech_input$",
@@ -93,7 +104,9 @@ def generate_launch_description():
 
     # Drive controller node
     drive_controller_params = os.path.join(
-        get_package_share_directory("drive_controller"), "config", "drive_controller.yaml"
+        get_package_share_directory("drive_controller"),
+        "config",
+        "drive_controller.yaml",
     )
     drive_controller_node = Node(
         package="drive_controller",
@@ -104,6 +117,27 @@ def generate_launch_description():
         parameters=[
             LaunchConfiguration("drive_params_file"),
             {"hardware_backend": LaunchConfiguration("hardware_backend")},
+        ],
+    )
+
+    imu_params = os.path.join(get_package_share_directory("drive_controller"), "config", "imu.yaml")
+    imu_node = Node(
+        package="drive_controller",
+        executable="imu_preview",
+        condition=IfCondition(
+            AndSubstitution(
+                LaunchConfiguration("enable_robot_io"),
+                AndSubstitution(
+                    EqualsSubstitution(LaunchConfiguration("hardware_backend"), "mcu"),
+                    LaunchConfiguration("enable_imu"),
+                ),
+            )
+        ),
+        output="screen",
+        parameters=[
+            LaunchConfiguration("imu_params_file"),
+            # False keeps wheel odometry the sole authority for base_link.
+            {"preview_tf": False},
         ],
     )
 
@@ -174,6 +208,10 @@ def generate_launch_description():
         [
             DeclareLaunchArgument("enable_robot_io", default_value="true"),
             DeclareLaunchArgument("hardware_backend", default_value="mcu"),
+            # Enable /imu/data on MCU hardware. Set false for a robot without the sensor.
+            DeclareLaunchArgument("enable_imu", default_value="true"),
+            # Absolute path to IMU sampling and startup filter parameters.
+            DeclareLaunchArgument("imu_params_file", default_value=imu_params),
             DeclareLaunchArgument("enable_joystick", default_value="true"),
             DeclareLaunchArgument("enable_mapping", default_value="true"),
             DeclareLaunchArgument("foxglove_port", default_value="8765"),
@@ -212,6 +250,7 @@ def generate_launch_description():
             joystick_launch,
             foxglove_bridge_node,
             drive_controller_node,
+            imu_node,
             robot_description_node,
             joint_state_pub,
             base_to_laser_tf,

@@ -4,6 +4,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/random/random.h>
 #include <math.h>
+#include "imu.h"
 
 // Left driver's RPWM signal: Arduino D3/PB1, 3.3 V PWM output.
 constexpr int L_RPWM=3;
@@ -117,6 +118,7 @@ bool robot_led(double value) {
   led_deadline=millis()+1000;
   k_mutex_unlock(&io_mutex); return true;
 }
+String robot_imu() { return imu::snapshot(boot_id); }
 void setup() {
   pinMode(L_EN,OUTPUT); pinMode(R_EN,OUTPUT);
   for(int pin: {L_RPWM,L_LPWM,R_RPWM,R_LPWM,LED_PIN}) pinMode(pin,OUTPUT);
@@ -135,5 +137,6 @@ void setup() {
   Bridge.provide("robot_begin",robot_begin); Bridge.provide("robot_state",robot_state);
   Bridge.provide("robot_drive",robot_drive); Bridge.provide("robot_stop",robot_stop);
   Bridge.provide("robot_led",robot_led);
+  Bridge.provide("robot_imu",robot_imu);
 }
-void loop() { delay(5); }
+void loop() { imu::update(); delay(5); }

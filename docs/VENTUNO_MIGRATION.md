@@ -1,7 +1,7 @@
 # VENTUNO migration checkpoint
 
 The Raspberry Pi application has been migrated to containerized ROS 2 and local
-AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Bench D11 feedback passed. Motor and encoder integration remain pending.**
+AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Bench D11 feedback passed. Left drive and encoder bench observations are recorded below. Full acceptance remains pending.**
 For everyday use, start at the [documentation index](README.md).
 
 ## Review and commit state
@@ -55,7 +55,7 @@ Zephyr 1.0.0 with the actual VENTUNO STM32H5F5 variant; host tooling was not upg
 | Provisioning | Vendor matching loader/sketch recipe; source/artifact hashes verified |
 | MCU-only reset | Boot ID changed from 35212196 to 1890610566; outputs disabled, session/counts zero, no fault |
 | Boot behavior | `wait_linux_boot=no`; outputs LOW before Router; no App boot trigger needed |
-| Pin selection | Left encoder D0/D1, right D2/D4; distinct EXTI lines; LED PWM D11 |
+| Pin selection | [Canonical signal table](VENTUNO_WIRING.md#orientation-and-assignments) |
 | Voice bench | User confirms audible USB replies and improved acknowledgement timing |
 | Local structured tools | Native schemas failed; Qwen prompt adapter passed actual API `tool_calls` and streamed Strands tool/result fixture |
 
@@ -198,3 +198,149 @@ make config, bench-camera preflight, incremental Ruff and 41 isolated container
 tests passed. The operator ran make launch-bench and reported that D11 followed
 voice playback successfully on the first physical test. Motor acceptance remains
 pending. Normal build and bench launch leave STM32 firmware unchanged.
+
+## Drive commissioning follow-up
+
+Initial implementation on the board, based on the unmerged D11 branch
+at 55a53e7. The operator reports the left driver and encoder attached, tracks
+removed and LiDAR absent. No electrical acceptance inferred. The new
+`make launch-drive` uses existing bench voice services and camera with MCU
+wheels, joystick, odometry and direct LED feedback. Voice motion tools,
+LiDAR, mapping and navigation are disabled. Both drive channels are live.
+Drive mounts the launcher and senses launch file read-only for the existing
+Jazzy image. No firmware change or rebuild required on this board.
+
+Compose validation, drive preflight, installed ROS argument inspection, 44
+isolated tests and incremental Ruff passed. Read-only protocol check showed
+idle outputs, zero counts and no fault. No robot or inference launch, motor
+command or firmware upload performed. Operator voice, encoder direction,
+controller mapping and wheels-raised motor/watchdog checks remain pending.
+
+### Drive RPC encoding correction
+
+The operator launched drive and confirmed controller pairing. After relaunch,
+ROS opened the controller and published joystick samples. The first drive
+request latched a type fault on argument index 2 (sequence). The operator
+stopped drive. An isolated copy of the installed Router with a pseudo-terminal
+converted positive fixints 1 and 127 to signed int8. The firmware decoder
+requires unsigned counters. The Linux adapter now sends explicit MessagePack
+uint32 fields for begin, drive and stop. No firmware or watchdog changes.
+
+A read-only drive overlay mount loads the adapter without a
+rebuild. Other image-based launches require rebuilding to include the fix.
+The isolated Router preserved uint32 for all seven fixture calls including
+sequence 1 and a wrapped deadline. 53 isolated checks, Ruff, make config
+and drive preflight passed. No live motion commands or relaunch by the agent.
+Operator retest with motor power disconnected and physical acceptance pending.
+
+### Idle drive session follow-up
+
+After operator launch the controller published neutral input and MCU status
+showed an active session. Later the unchanged boot ID, clear fault and zero
+session were consistent with lease expiry. The exact live trigger is unknown.
+Simulation reproduced session loss after a zero-duty drive. The
+Linux backend now uses an acknowledged stop when both duties are zero.
+Nonzero commands retain the 250 ms watchdog. Rejected stops latch a fault.
+58 isolated tests, incremental Ruff, Compose config, drive preflight and an
+isolated Router pseudo-terminal begin/one-wheel/stop sequence passed. No
+firmware changes or live commands. Operator idle retest pending. Motor and
+encoder supplies share a switch. Isolate motor power before encoder tests.
+
+### Left-side bench checkpoint and review
+
+Drive commissioning changes committed separately on the motor review branch
+above the D11 review. Both await review and merge. After the idle-stop fix,
+the operator observed forward and reverse left-wheel rotation with tracks off.
+The same MCU session remained active and reported outputs disabled at rest.
+Left encoder counts appeared after the harness moved. The connection is suspect.
+See [physical results](ACCEPTANCE.md#record-physical-results) and the
+[shield planning notes](VENTUNO_WIRING.md#future-jst-shield). Right drive,
+motor electrical margins, watchdog timing and loaded operation are pending.
+Next steps are secure harnesses and independent motor isolation for sensor tests.
+
+### IMU tabletop preview follow-up
+
+Implemented on `ventuno-imu-preview` above the drive review at `865eeaa`.
+The operator authorized a separate commit, push and draft PR against
+`ventuno-drive-commissioning`. Awaiting review and physical verification.
+
+[Tabletop procedure and data contract](IMU.md) cover the opt-in STM32 Wire
+reader, cached `robot_imu` Router call, ROS six-axis filter and exclusive
+Foxglove model preview. The preview requires idle firmware and has no drive or
+navigation process. Normal odometry, TF ownership and motor leases are unchanged.
+No firmware upload, robot launch, inference startup or motion test performed.
+Breakout identity, power, pull-ups, mounting, timing, drift and live Foxglove
+behavior remain pending. Navigation fusion is deferred until those are measured.
+
+Pinned VENTUNO compilation (114724 program bytes, 49880 global bytes) and
+`make firmware-check` passed. Rebuilt the ARM64 ROS and checks images.
+`make test` passed 117 package results, 31 deployment/native tests, production
+imports, launch parsing and Ruff. Compose and documentation checks passed.
+
+### IMU startup diagnosis — 2026-12-28
+
+Operator launch at 08:31 UTC reached chip ID 0x70 (consistent with MPU-6500).
+Foxglove accepted the LAN client. Separate localhost handshake failures were
+logged while the LAN connection stayed established. The local process is unknown.
+The preview never reported ready and no imu_world transform was observed.
+In 145 live snapshots gyro magnitude was 7.80–8.45 °/s and Z acceleration
+standard deviation was 0.29 m/s². Both exceeded the initial startup limits.
+
+Preview branch follow-up. Rebuilt the ROS image
+with configurable startup limits of 9.5 °/s and 0.4 m/s². Offline replay of
+the same capture produced zero orientations with the old limits and 86 with
+the new limits starting at sample 60. No live changes to launch, calibration
+or firmware. Operator relaunch, visual motion and drift checks remain pending.
+
+### Foxglove tabletop model follow-up — 2026-12-28
+
+After operator relaunch the preview reported ready. A three-second live check
+found all seven URDF links in TF and 120 matching IMU and imu_world → base_link
+rotations. The stationarity fix is now verified through ROS publication.
+The client showed frame axes. Added an [importable Foxglove layout](../foxglove/imu-preview.json)
+with a fixed camera, visible robot description and hidden transform arrows.
+The running preview already serves the required topics. No relaunch required
+to import the layout. No changes to navigation or normal TF ownership.
+
+Isolated bringup installation, 14 launch and IMU tests, Ruff
+and guide checks passed. Foxglove rendering, physical axis directions and
+long-term drift still need operator confirmation.
+
+### PR 4 review and PCB handoff — 2026-12-28
+
+[PR #4](https://github.com/jameselsey/robotics/pull/4) includes the startup
+limits, Foxglove layout and [ten-pin breakout wiring](IMU.md#pcb-wiring)
+in the review follow-up commit. The proposed 3.3 V design straps NCS to
+the VENTUNO 3V3 pin. Verify breakout VCC, VDDIO, pull-ups, straps and
+footprint against the exact module before fabrication. Live data validates
+the sensor path only. Navigation fusion and driving remain out of scope.
+
+Final isolated ARM64 checks passed with 119 package results, 31 deployment
+and native tests, production imports, launch parsing and Ruff. Awaiting review.
+
+### Full robot IMU integration — 2026-12-29
+
+Launch changes committed in `c3ea8ff` and IMU integration in `4a0c351` on
+`ventuno-imu-preview`. Awaiting review. Full MCU launch now exposes `/imu/data` in
+Foxglove alongside wheel odometry. Only the standalone preview broadcasts
+`imu_world → base_link`. Mount measurement and navigation fusion remain pending.
+Normal launch reuses the board Whisper and GenieX endpoints by default.
+See [operation](OPERATION.md) for the managed inference option.
+
+Board ARM64 build, Compose validation, robot preflight, documentation checks,
+121 package results, 32 deployment/native tests and Ruff passed. The isolated
+runtime image published 11 IMU messages from 70 simulated samples with no TF
+broadcaster. No firmware change in this follow-up.
+
+The operator launched the full stack. ROS reported chip ID 0x70 and
+published at approximately 40 Hz after settling. Foxglove rendered the model
+with live IMU data. The operator confirmed roll, pitch and relative heading.
+The first continuous lift estimate jumped during use. The [lift layout](IMU.md#lift-and-lower-with-relative-heading)
+instead shows two positions. Replay of 2,401 idle samples produced no false
+lifts. Simulated pickup and lowering passed except for a slow 6 cm lift.
+Physical acceptance of that gesture, driving under load and mounting alignment
+remain pending. A SLAM lifecycle bond timeout occurred during startup even
+though the node later reported active and a map was available.
+
+The final isolated ARM64 run with the three layouts and their regression
+test passed 122 package results, 32 deployment/native tests and Ruff.

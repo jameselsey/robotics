@@ -1,0 +1,21 @@
+services:
+  ros:
+    # Supervise only wake detection and CPU Piper when the board owns ASR and GenieX.
+    depends_on: !override
+      # Require the project wake-word TCP server before launching ROS.
+      openwakeword: {condition: service_healthy}
+      # Require the project CPU voice on the configured TTS port.
+      tts: {condition: service_healthy}
+    environment:
+      # Match the board USB speaker by ALSA name substring, as in drive mode.
+      AUDIO_OUTPUT_NAME: "${AUDIO_OUTPUT_NAME:-UACDemoV1.0}"
+      # Existing Whisper HTTP endpoint, shared with bench and drive.
+      SPEECH_URL: "${BENCH_SPEECH_URL:-http://127.0.0.1:8085}"
+      # Existing GenieX OpenAI-compatible API base URL, including /v1.
+      GENIEX_BASE_URL: "${BENCH_GENIEX_BASE_URL:-http://127.0.0.1:18181/v1}"
+  speech:
+    # Restrict accelerator ASR to explicit local-voice runs.
+    profiles: !override [local-voice]
+  geniex:
+    # Restrict the accelerator VLM server to explicit local-voice runs.
+    profiles: !override [local-voice]

@@ -73,3 +73,48 @@ def test_preflight_checks_models_device_formats_and_other_projects(tmp_path, mon
     assert any("other-missing-device" in error for error in errors)
     assert any("incomplete model download" in error for error in errors)
     assert any("another-stack-worker" in error for error in errors)
+
+
+def test_external_robot_checks_devices_and_advertised_model(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    path = Path(__file__).resolve().parents[1] / "tools/preflight.py"
+    spec = importlib.util.spec_from_file_location("preflight", path)
+    preflight = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(preflight)
+    monkeypatch.setattr(preflight, "ROOT", tmp_path)
+    manifest = tmp_path / "docker/tts/model.sha256"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("")
+    env = {
+        "GENIEX_MODEL": "qualcomm/Qwen3-VL-4B-Instruct",
+        "GENIEX_BASE_URL": "http://localhost:18181/v1",
+        "SPEECH_URL": "http://localhost:8085",
+    }
+    ros = {"environment": env}
+    services = {
+        "ros": ros,
+        "openwakeword": {},
+        "tts": {"volumes": [{"type": "bind", "source": str(tmp_path), "target": "/models"}]},
+    }
+
+    def output(args, **kwargs):
+        assert args[1] == "compose"
+        assert str(tmp_path / "compose.external-voice.yaml") in args
+        return json.dumps({"services": services})
+
+    def request(url, timeout):
+        if url == env["SPEECH_URL"] + "/audio-analytics/v1/api/health":
+            return io.BytesIO(b"ok")
+        assert url == env["GENIEX_BASE_URL"] + "/models"
+        return io.BytesIO(b'{"data":[{"id":"qualcomm/Qwen3-VL-4B-Instruct:W4A16"}]}')
+
+    monkeypatch.setattr(preflight.subprocess, "check_output", output)
+    monkeypatch.setattr(urllib.request, "urlopen", request)
+    assert preflight.check("robot") == []
+    ros["devices"] = ["/missing-lidar:/dev/ttyUSB0"]
+    env["GENIEX_MODEL"] = "wrong-model"
+    errors = preflight.check("robot")
+    assert any("missing-lidar" in error for error in errors)
+    assert any("wrong-model" in error for error in errors)

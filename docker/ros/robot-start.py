@@ -12,6 +12,8 @@ from pathlib import Path
 def launch_arguments(environ):
     args = ["ros2", "launch", "bringup", "all.launch.py"]
     defaults = {
+        # Read filter settings from the same read-only mount as the preview.
+        "imu_params_file": "/config/drive/imu.yaml",
         "drive_params_file": "/config/drive/drive_controller.yaml",
         "voice_params_file": "/config/senses/voice_agent.yaml",
         "audio_device_name": environ.get("AUDIO_INPUT_NAME", "Brio"),
@@ -24,18 +26,36 @@ def launch_arguments(environ):
     extra = shlex.split(environ.get("ROS_LAUNCH_ARGS", ""))
     if any(":=" not in arg or arg.startswith("-") for arg in extra):
         raise ValueError("ROS_LAUNCH_ARGS must contain launch name:=value assignments")
-    if any(arg.startswith(("drive_params_file:=", "voice_params_file:=")) for arg in extra):
+    if any(
+        arg.startswith(("drive_params_file:=", "voice_params_file:=", "imu_params_file:="))
+        for arg in extra
+    ):
         raise ValueError("Select configuration through Compose; do not override safety selections")
-    if environ.get("ROBOT_MODE", "robot") == "bench":
+    mode = environ.get("ROBOT_MODE", "robot")
+    if mode == "imu":
         if extra:
-            raise ValueError("Bench arguments are fixed; use .env for audio selection")
-        bench_camera = environ.get("BENCH_CAMERA_ENABLED", "false")
+            raise ValueError("IMU preview arguments are fixed")
+        return [
+            "ros2",
+            "launch",
+            "bringup",
+            "imu.launch.py",
+            "imu_params_file:=/config/drive/imu.yaml",
+            f"foxglove_port:={defaults['foxglove_port']}",
+        ]
+    if mode in {"bench", "drive"}:
+        drive = mode == "drive"
+        if extra:
+            raise ValueError("Bench and drive arguments are fixed; use .env for audio selection")
+        bench_camera = "true" if drive else environ.get("BENCH_CAMERA_ENABLED", "false")
         if bench_camera not in {"true", "false"}:
             raise ValueError("BENCH_CAMERA_ENABLED must be true or false")
         args += [
-            "hardware_backend:=sim",
-            "enable_robot_io:=false",
-            "enable_joystick:=false",
+            "hardware_backend:=mcu" if drive else "hardware_backend:=sim",
+            "enable_robot_io:=true" if drive else "enable_robot_io:=false",
+            "enable_joystick:=true" if drive else "enable_joystick:=false",
+            # Keep bench and drive commissioning independent of IMU hardware.
+            "enable_imu:=false",
             "enable_mapping:=false",
             "enable_navigation:=false",
             f"enable_camera:={bench_camera}",
@@ -63,17 +83,19 @@ def main():
     except BlockingIOError:
         sys.exit("Another robot launch owns the shared runtime lock")
     mode = os.environ.get("ROBOT_MODE", "robot")
-    if mode not in {"robot", "bench"}:
+    if mode not in {"robot", "bench", "drive", "imu"}:
         sys.exit(f"Unsupported ROBOT_MODE: {mode}")
-    if mode == "robot":
+    if mode in {"robot", "drive", "imu"}:
         from drive_controller.mcu_backend import RouterTransport
 
         transport = RouterTransport()
         try:
-            check_mcu(transport)
+            state = check_mcu(transport)
+            if mode == "imu" and state.session:
+                sys.exit("IMU preview requires an idle MCU with no drive session")
         finally:
             transport.close()
-    if mode == "bench":
+    if mode in {"bench", "drive"}:
         warm = runpy.run_path(str(Path(__file__).with_name("warm-models.py")))["warm"]
         os.environ["LOCAL_ASR_SESSION_ID"] = warm(os.environ, retain_asr=True)
     # Keep the lock through exec and for the complete foreground ROS launch lifetime.
