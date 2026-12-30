@@ -19,6 +19,7 @@
 # Repository execution and conventions
 
 - The authoritative checkout is `/home/arduino/dev/robotics` on `ventunoq.local`. When running from the Mac or another machine, use SSH for repository inspection, edits, builds and tests; do not substitute a local checkout. Do not store SSH passwords in repository files.
+- From Codex on the Mac, use `ssh arduino@ventunoq.local` with escalated sandbox permissions (`require_escalated`). This exact command prefix has persistent approval on this Mac. macOS Keychain supplies the SSH key passphrase.
 - Read `src/README.md` for package ownership and `docs/CONTAINERS.md` for execution boundaries. ROS Jazzy, vendor overlays and application dependencies live in containers; use the existing running service's `/opt/robot/bin/entrypoint.sh` for runtime diagnostics.
 - Keep `bringup`, `drive_controller`, `joystick`, `senses` and `tank_description` responsibilities intact. Prefer Python application nodes where suitable; retain valid CMake resource packages and maintained external drivers.
 - Put tunable behavior in package-owned configuration rather than embedded application literals. Immediately above every new or edited configuration item, comment its purpose, units/accepted values and relevant operational effects. Preserve values when externalizing existing settings. Fixed protocol/algorithm constants can remain in code; secrets stay in credential providers.
