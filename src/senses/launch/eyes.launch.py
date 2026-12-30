@@ -15,7 +15,8 @@ def generate_launch_description():
             # Declare args (must be part of the LaunchDescription)
             DeclareLaunchArgument("image_in", default_value="/image_raw/compressed"),
             DeclareLaunchArgument("image_viz", default_value="/image_viz/compressed"),
-            DeclareLaunchArgument("image_viz_rate_hz", default_value="3.0"),
+            # Preview limit in Hz (positive). Higher rates use more bandwidth.
+            DeclareLaunchArgument("image_viz_rate_hz", default_value="30.0"),
             DeclareLaunchArgument("camera_device", default_value="/dev/video0"),
             # Camera
             Node(
