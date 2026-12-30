@@ -16,7 +16,7 @@ SLAM or navigation. Bench and drive commissioning omit the IMU.
 
 ### Live 3D tilt panel
 
-With the normal robot running, import [imu-tilt.json](../src/bringup/config/imu-tilt.json)
+With the normal robot running, import [imu-tilt.json](../foxglove/imu-tilt.json)
 as a separate Foxglove layout. The embedded script reads `/imu/data` and
 creates a display-only child frame `imu_level` under `base_link`. Looking
 from that frame shows the existing robot model tilting against a level grid.
@@ -25,7 +25,7 @@ It sends nothing to ROS. Check the IMU message rate if the model freezes.
 
 ### Lift and lower with relative heading
 
-For a stable view use [imu-lift.json](../src/bringup/config/imu-lift.json).
+For a stable view use [imu-lift.json](../foxglove/imu-lift.json).
 Start at rest on a level surface. The script uses the full IMU orientation,
 including relative yaw. It watches for upward acceleration followed by braking,
 then smoothly raises the model 16 cm and holds it there. After a brief pause,
@@ -36,7 +36,7 @@ reset the initial position. The script runs only in Foxglove.
 
 ### Relative turns and lift
 
-Import [imu-motion.json](../src/bringup/config/imu-motion.json) for full
+Import [imu-motion.json](../foxglove/imu-motion.json) for full
 orientation. The model turns with the gyro's relative yaw, which drifts
 and has no magnetic north reference. Hold still for the first second
 after loading or reconnecting so the script can estimate gravity and bias.
@@ -128,12 +128,12 @@ and the `imu_world` frame will be absent.
 
 Connect using **Foxglove WebSocket** at `ws://ventunoq.local:8765` (or your
 configured `FOXGLOVE_PORT`). In Foxglove's Layouts menu, import
-[imu-preview.json](../src/bringup/config/imu-preview.json) once and select it.
+[imu-preview.json](../foxglove/imu-preview.json) once and select it.
 On the VENTUNO the file is in `~/dev/robotics/src/bringup/config/`. From a
 laptop, copy it first by running this in your laptop terminal.
 
 ```bash
-scp arduino@ventunoq.local:/home/arduino/dev/robotics/src/bringup/config/imu-preview.json .
+scp arduino@ventunoq.local:/home/arduino/dev/robotics/foxglove/imu-preview.json .
 ```
 
 The bridge supplies the model and transforms. Each Foxglove client chooses

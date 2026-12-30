@@ -114,7 +114,7 @@ launch-bench: prepare
 	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BENCH_CAMERA) --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
 
 launch-imu: prepare
-	@echo "Foxglove: import src/bringup/config/imu-preview.json once to see the tank turn in imu_world."
+	@echo "Foxglove: import foxglove/imu-preview.json once to see the tank turn in imu_world."
 	$(COMPOSE) $(BASE) --profile imu up --abort-on-container-exit --exit-code-from ros-imu ros-imu
 
 launch-drive: prepare

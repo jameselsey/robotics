@@ -13,8 +13,8 @@ containing C or C++ nodes. The Python executable packages use `setup.py` and
 console entry points.
 
 `eyes.launch.py` runs the external `v4l2_camera` driver and `topic_tools` image
-throttle; no custom camera node is needed. Foxglove is launched by `bringup`, not
-by a separate workspace package. The LiDAR driver is built from the pinned `vendor.repos` inside the ROS image.
+throttle; no custom camera node is needed. `bringup` launches the Foxglove bridge. Import
+[Foxglove layouts](../foxglove/README.md) directly in the client. The LiDAR driver is built from the pinned `vendor.repos` inside the ROS image.
 
 Drive and voice LED IO now use the MCU Router adapter; Pi GPIO calls are removed.
 Firmware is provisioned on this VENTUNO; electrical/physical checks remain pending in the

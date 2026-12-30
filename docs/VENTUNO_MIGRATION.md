@@ -297,7 +297,7 @@ or firmware. Operator relaunch, visual motion and drift checks remain pending.
 After operator relaunch the preview reported ready. A three-second live check
 found all seven URDF links in TF and 120 matching IMU and imu_world → base_link
 rotations. The stationarity fix is now verified through ROS publication.
-The client showed frame axes. Added an [importable Foxglove layout](../src/bringup/config/imu-preview.json)
+The client showed frame axes. Added an [importable Foxglove layout](../foxglove/imu-preview.json)
 with a fixed camera, visible robot description and hidden transform arrows.
 The running preview already serves the required topics. No relaunch required
 to import the layout. No changes to navigation or normal TF ownership.

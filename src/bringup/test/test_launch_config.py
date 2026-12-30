@@ -182,7 +182,7 @@ def test_imu_preview_has_no_drive_or_navigation():
 
 
 def test_imu_layout_renders_the_launched_model_in_the_stationary_frame():
-    layout = json.loads((ROOT / "bringup/config/imu-preview.json").read_text())
+    layout = json.loads((ROOT.parent / "foxglove/imu-preview.json").read_text())
     panel = layout["configById"][layout["layout"]]
     assert panel["fixedFrame"] == panel["followTf"] == "imu_world"
     assert panel["followMode"] == "follow-none"
@@ -209,7 +209,7 @@ def test_full_robot_imu_layouts_use_display_only_frames():
     )
     patterns = parameters(bridge, defaults(ld))[0]["topic_whitelist"]
     for name in ("tilt", "motion", "lift"):
-        layout = json.loads((ROOT / f"bringup/config/imu-{name}.json").read_text())
+        layout = json.loads((ROOT.parent / f"foxglove/imu-{name}.json").read_text())
         panel = layout["configById"][layout["layout"]]
         frame = panel["fixedFrame"]
         assert frame == panel["followTf"] == next(iter(panel["layers"].values()))["frameId"]
