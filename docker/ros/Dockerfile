@@ -44,7 +44,7 @@ WORKDIR /workspace
 COPY tools tools
 COPY test test
 COPY firmware firmware
-COPY Makefile pyproject.toml .dockerignore docker-compose.yml compose.hardware.yaml compose.bench.yaml compose.bench-camera.yaml vendor.repos ./
+COPY Makefile pyproject.toml .dockerignore docker-compose.yml compose.hardware.yaml compose.bench.yaml compose.bench-camera.yaml compose.drive.yaml vendor.repos ./
 COPY docker docker
 RUN ln -s /opt/robot/src /workspace/src
 CMD ["bash", "/workspace/tools/check.sh"]

@@ -1,7 +1,7 @@
 # R2 documentation
 
 Start with [architecture](ARCHITECTURE.md), then follow installation, wiring and
-operation. **Software validation is complete; chassis wiring and physical
+operation. **Left drive has been bench tested. Full chassis wiring and physical
 acceptance are pending.** The [acceptance checklist](ACCEPTANCE.md) separates the two.
 
 ## Build and use the robot

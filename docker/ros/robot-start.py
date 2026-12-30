@@ -26,16 +26,18 @@ def launch_arguments(environ):
         raise ValueError("ROS_LAUNCH_ARGS must contain launch name:=value assignments")
     if any(arg.startswith(("drive_params_file:=", "voice_params_file:=")) for arg in extra):
         raise ValueError("Select configuration through Compose; do not override safety selections")
-    if environ.get("ROBOT_MODE", "robot") == "bench":
+    mode = environ.get("ROBOT_MODE", "robot")
+    if mode in {"bench", "drive"}:
+        drive = mode == "drive"
         if extra:
-            raise ValueError("Bench arguments are fixed; use .env for audio selection")
-        bench_camera = environ.get("BENCH_CAMERA_ENABLED", "false")
+            raise ValueError("Bench and drive arguments are fixed; use .env for audio selection")
+        bench_camera = "true" if drive else environ.get("BENCH_CAMERA_ENABLED", "false")
         if bench_camera not in {"true", "false"}:
             raise ValueError("BENCH_CAMERA_ENABLED must be true or false")
         args += [
-            "hardware_backend:=sim",
-            "enable_robot_io:=false",
-            "enable_joystick:=false",
+            "hardware_backend:=mcu" if drive else "hardware_backend:=sim",
+            "enable_robot_io:=true" if drive else "enable_robot_io:=false",
+            "enable_joystick:=true" if drive else "enable_joystick:=false",
             "enable_mapping:=false",
             "enable_navigation:=false",
             f"enable_camera:={bench_camera}",
@@ -63,9 +65,9 @@ def main():
     except BlockingIOError:
         sys.exit("Another robot launch owns the shared runtime lock")
     mode = os.environ.get("ROBOT_MODE", "robot")
-    if mode not in {"robot", "bench"}:
+    if mode not in {"robot", "bench", "drive"}:
         sys.exit(f"Unsupported ROBOT_MODE: {mode}")
-    if mode == "robot":
+    if mode in {"robot", "drive"}:
         from drive_controller.mcu_backend import RouterTransport
 
         transport = RouterTransport()
@@ -73,7 +75,7 @@ def main():
             check_mcu(transport)
         finally:
             transport.close()
-    if mode == "bench":
+    if mode in {"bench", "drive"}:
         warm = runpy.run_path(str(Path(__file__).with_name("warm-models.py")))["warm"]
         os.environ["LOCAL_ASR_SESSION_ID"] = warm(os.environ, retain_asr=True)
     # Keep the lock through exec and for the complete foreground ROS launch lifetime.

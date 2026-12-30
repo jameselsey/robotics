@@ -1,7 +1,7 @@
 # VENTUNO migration checkpoint
 
 The Raspberry Pi application has been migrated to containerized ROS 2 and local
-AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Bench D11 feedback passed. Motor and encoder integration remain pending.**
+AI on Arduino VENTUNO Q, with hardware IO on STM32. **Phase 5 software/handoff is committed. Bench D11 feedback passed. Left drive and encoder bench observations are recorded below. Full acceptance remains pending.**
 For everyday use, start at the [documentation index](README.md).
 
 ## Review and commit state
@@ -55,7 +55,7 @@ Zephyr 1.0.0 with the actual VENTUNO STM32H5F5 variant; host tooling was not upg
 | Provisioning | Vendor matching loader/sketch recipe; source/artifact hashes verified |
 | MCU-only reset | Boot ID changed from 35212196 to 1890610566; outputs disabled, session/counts zero, no fault |
 | Boot behavior | `wait_linux_boot=no`; outputs LOW before Router; no App boot trigger needed |
-| Pin selection | Left encoder D0/D1, right D2/D4; distinct EXTI lines; LED PWM D11 |
+| Pin selection | [Canonical signal table](VENTUNO_WIRING.md#orientation-and-assignments) |
 | Voice bench | User confirms audible USB replies and improved acknowledgement timing |
 | Local structured tools | Native schemas failed; Qwen prompt adapter passed actual API `tool_calls` and streamed Strands tool/result fixture |
 
@@ -198,3 +198,62 @@ make config, bench-camera preflight, incremental Ruff and 41 isolated container
 tests passed. The operator ran make launch-bench and reported that D11 followed
 voice playback successfully on the first physical test. Motor acceptance remains
 pending. Normal build and bench launch leave STM32 firmware unchanged.
+
+## Drive commissioning follow-up
+
+Initial implementation on the board, based on the unmerged D11 branch
+at 55a53e7. The operator reports the left driver and encoder attached, tracks
+removed and LiDAR absent. No electrical acceptance inferred. The new
+`make launch-drive` uses existing bench voice services and camera with MCU
+wheels, joystick, odometry and direct LED feedback. Voice motion tools,
+LiDAR, mapping and navigation are disabled. Both drive channels are live.
+Drive mounts the launcher and senses launch file read-only for the existing
+Jazzy image. No firmware change or rebuild required on this board.
+
+Compose validation, drive preflight, installed ROS argument inspection, 44
+isolated tests and incremental Ruff passed. Read-only protocol check showed
+idle outputs, zero counts and no fault. No robot or inference launch, motor
+command or firmware upload performed. Operator voice, encoder direction,
+controller mapping and wheels-raised motor/watchdog checks remain pending.
+
+### Drive RPC encoding correction
+
+The operator launched drive and confirmed controller pairing. After relaunch,
+ROS opened the controller and published joystick samples. The first drive
+request latched a type fault on argument index 2 (sequence). The operator
+stopped drive. An isolated copy of the installed Router with a pseudo-terminal
+converted positive fixints 1 and 127 to signed int8. The firmware decoder
+requires unsigned counters. The Linux adapter now sends explicit MessagePack
+uint32 fields for begin, drive and stop. No firmware or watchdog changes.
+
+A read-only drive overlay mount loads the adapter without a
+rebuild. Other image-based launches require rebuilding to include the fix.
+The isolated Router preserved uint32 for all seven fixture calls including
+sequence 1 and a wrapped deadline. 53 isolated checks, Ruff, make config
+and drive preflight passed. No live motion commands or relaunch by the agent.
+Operator retest with motor power disconnected and physical acceptance pending.
+
+### Idle drive session follow-up
+
+After operator launch the controller published neutral input and MCU status
+showed an active session. Later the unchanged boot ID, clear fault and zero
+session were consistent with lease expiry. The exact live trigger is unknown.
+Simulation reproduced session loss after a zero-duty drive. The
+Linux backend now uses an acknowledged stop when both duties are zero.
+Nonzero commands retain the 250 ms watchdog. Rejected stops latch a fault.
+58 isolated tests, incremental Ruff, Compose config, drive preflight and an
+isolated Router pseudo-terminal begin/one-wheel/stop sequence passed. No
+firmware changes or live commands. Operator idle retest pending. Motor and
+encoder supplies share a switch. Isolate motor power before encoder tests.
+
+### Left-side bench checkpoint and review
+
+Drive commissioning changes committed separately on the motor review branch
+above the D11 review. Both await review and merge. After the idle-stop fix,
+the operator observed forward and reverse left-wheel rotation with tracks off.
+The same MCU session remained active and reported outputs disabled at rest.
+Left encoder counts appeared after the harness moved. The connection is suspect.
+See [physical results](ACCEPTANCE.md#record-physical-results) and the
+[shield planning notes](VENTUNO_WIRING.md#future-jst-shield). Right drive,
+motor electrical margins, watchdog timing and loaded operation are pending.
+Next steps are secure harnesses and independent motor isolation for sensor tests.

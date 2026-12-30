@@ -5,6 +5,7 @@ export DOCKER_BUILDKIT ?= 1
 COMPOSE ?= docker compose
 BASE = -f docker-compose.yml
 HARDWARE = $(BASE) -f compose.hardware.yaml
+DRIVE = $(BASE) -f compose.drive.yaml
 BENCH_CAMERA = $(BASE) -f compose.bench.yaml -f compose.bench-camera.yaml
 ROS_SERVICE ?= ros
 ROS_EXEC = $(COMPOSE) $(BASE) exec $(ROS_SERVICE) /opt/robot/bin/entrypoint.sh
@@ -16,7 +17,7 @@ MAP_SAVE_TIMEOUT ?= 10.0
 ROOMS_CONFIG ?= /config/senses/rooms.yaml
 
 .PHONY: help prepare preflight config build build-docker test lint lint-code \
-	setup-models setup-tts inference launch launch-navigation launch-localized launch-bench launch-bench-camera launch-bench-audio \
+	setup-models setup-tts inference launch launch-navigation launch-localized launch-drive launch-bench launch-bench-camera launch-bench-audio \
 	status logs health shell save-map publish-room-markers navigation-log calibrate-angular \
 	build-rviz rviz firmware-build firmware-check firmware-upload
 
@@ -27,6 +28,7 @@ help:
 	@echo "firmware-build / firmware-check: compile STM32 firmware / verify the upload recipe"
 	@echo "firmware-upload DISCONNECTED_HARDWARE=1: explicitly flash with headers and motor power disconnected"
 	@echo "launch[-navigation|-localized]: foreground robot (requires provisioned MCU)"
+	@echo "launch-drive: bench voice and camera with real joystick, motors and encoders (no LiDAR)"
 	@echo "launch-bench: voice, read-only camera Q&A and Foxglove with D11 LED feedback and motors disabled"
 	@echo "launch-bench-audio: bench voice and Foxglove without a camera"
 	@echo "status/logs/health/shell: diagnostics; rviz: optional Linux GUI tool"
@@ -40,6 +42,7 @@ preflight:
 config:
 	$(COMPOSE) $(BASE) --profile '*' config --quiet
 	$(COMPOSE) $(BASE) -f compose.bench.yaml --profile bench config --quiet
+	$(COMPOSE) $(DRIVE) --profile drive config --quiet
 	$(COMPOSE) $(BENCH_CAMERA) --profile bench config --quiet
 	$(COMPOSE) $(HARDWARE) --profile '*' config --quiet
 
@@ -102,6 +105,10 @@ launch-bench-camera: launch-bench
 launch-bench: prepare
 	python3 tools/preflight.py --mode bench-camera
 	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(BENCH_CAMERA) --profile bench up --abort-on-container-exit --exit-code-from ros-bench ros-bench
+
+launch-drive: prepare
+	python3 tools/preflight.py --mode drive
+	ROS_LAUNCH_ARGS="$(ARGS)" $(COMPOSE) $(DRIVE) --profile drive up --abort-on-container-exit --exit-code-from ros-drive ros-drive
 
 launch:
 	python3 tools/preflight.py --mode robot

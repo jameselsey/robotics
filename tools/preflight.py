@@ -13,17 +13,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check(mode):
+    drive = mode == "drive"
     camera_preview = mode == "bench-camera"
-    if camera_preview:
+    if camera_preview or drive:
         mode = "bench"
     args = ["docker", "compose", "-f", str(ROOT / "docker-compose.yml")]
     if mode == "robot":
         args += ["-f", str(ROOT / "compose.hardware.yaml")]
     if mode == "bench":
-        args += ["-f", str(ROOT / "compose.bench.yaml")]
-        if camera_preview:
+        if not drive:
+            args += ["-f", str(ROOT / "compose.bench.yaml")]
+        if drive:
+            args += ["-f", str(ROOT / "compose.drive.yaml")]
+        elif camera_preview:
             args += ["-f", str(ROOT / "compose.bench-camera.yaml")]
-    args += ["--profile", "bench" if mode == "bench" else "*", "config", "--format", "json"]
+    profile = "drive" if drive else "bench" if mode == "bench" else "*"
+    args += ["--profile", profile, "config", "--format", "json"]
     config = json.loads(subprocess.check_output(args, cwd=ROOT, text=True))
     errors = []
     for name, service in config["services"].items():
@@ -42,7 +47,8 @@ def check(mode):
     if mode == "robot":
         selected.append("ros")
     if mode == "bench":
-        selected = ["ros-bench", "openwakeword", "tts"]
+        service_name = "ros-drive" if drive else "ros-bench"
+        selected = [service_name, "openwakeword", "tts"]
     for name in selected:
         service = config["services"][name]
         for volume in service.get("volumes", []):
@@ -111,7 +117,7 @@ def check(mode):
     if mode == "bench":
         import urllib.request
 
-        env = config["services"]["ros-bench"]["environment"]
+        env = config["services"][service_name]["environment"]
         endpoints = [
             ("SPEECH_URL", "/audio-analytics/v1/api/health"),
             ("GENIEX_BASE_URL", "/models"),
@@ -132,7 +138,9 @@ def check(mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--mode", choices=("build", "local", "robot", "bench", "bench-camera"), default="build"
+        "--mode",
+        choices=("build", "local", "robot", "bench", "bench-camera", "drive"),
+        default="build",
     )
     options = parser.parse_args()
     failures = check(options.mode)
